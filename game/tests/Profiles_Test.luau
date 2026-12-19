@@ -1,0 +1,121 @@
+return function(t)
+	local P=require(game.ServerScriptService.Profiles:Clone())
+	local e=t.expect
+	t.test("new profile has the starter loadout",function()
+		local p=P.open(-101)
+		local s=P.snapshot(p)
+		e.equal(s.coins10,0)
+		e.equal(s.rate10,0)
+		e.equal(s.xp,0)
+		e.equal(s.slots,12)
+		e.equal(s.distance,50)
+		e.equal(s.nextDistance,60)
+		e.equal(s.nextXP,10)
+		e.equal(s.gpu,"ПЫХ 01")
+		e.equal(s.pc,"Картошка")
+		e.equal(s.revision,1)
+	end)
+	t.test("user profiles do not share slots, unlocks or money",function()
+		local a,b=P.open(-102),P.open(-103)
+		e.truthy(a.plotId~=b.plotId)
+		a.rows[1]={uid=1,id=1,skin=1}
+		a.slots[1]=1
+		a.equippedUids[1]=true
+		a.ownedGpuIds[2]=2
+		a.coins10=400
+		e.equal(#b.rows,0)
+		e.equal(#b.ownedGpuIds,1)
+		e.equal(P.snapshot(b).rate10,0)
+		e.equal(P.snapshot(a).rate10,20)
+		e.equal(b.coins10,0)
+	end)
+	t.test("snapshot is detached and reopening is idempotent",function()
+		local p=P.open(-104)
+		local s=P.snapshot(p)
+		s.coins10=999
+		e.equal(P.open(-104),p)
+		e.equal(P.snapshot(p).coins10,0)
+	end)
+	t.test("released plots are reusable",function()
+		local p=P.open(-105)
+		P.close(-105)
+		e.falsy(P.get(-105))
+		e.equal(P.open(-106).plotId,p.plotId)
+	end)
+	t.test("every distance boundary belongs to the new zone",function()
+		local E=require(game.ServerStorage.Economy)
+		local B=require(game.ServerStorage.Balance)
+		for i,z in B.zones do
+			local d,id=E.Distance(z.xp,1)
+			e.equal(id,i)
+			e.equal(d,i==1 and 50 or z.start)
+			if i>1 then
+				local below,old=E.Distance(z.xp-1,1)
+				e.equal(old,i-1)
+				e.truthy(below<z.start)
+			end
+		end
+	end)
+
+	t.test("first slot requires exactly 120 coins and rejects replay",function()
+		local p=P.open(-110)
+		local rev=p.revision
+		p.coins10=1199
+		e.falsy(P.expand(p,rev))
+		e.equal(p.baseSlots,12)
+		e.equal(p.coins10,1199)
+		p.coins10=4800
+		e.truthy(P.expand(p,rev))
+		e.equal(p.coins10,3600)
+		e.equal(p.baseSlots,13)
+		e.falsy(P.expand(p,rev))
+		e.equal(p.coins10,3600)
+		e.equal(p.baseSlots,13)
+	end)
+	t.test("full garden, paid expansion, best selection",function()
+		local p=P.open(-111)
+		for i=1,12 do P.award(p,{id=1,skin=1,rate10=20}) e.truthy(P.place(p,{uid=i,mode='Auto'})) end
+		P.award(p,{id=11,skin=1,rate10=require(game.ServerStorage.Economy).Rate10(11,1)})
+		P.award(p,{id=39,skin=1,rate10=800})
+		e.equal(P.snapshot(p).stored,2)
+		e.falsy(P.place(p,{uid=13,mode="Auto"}))
+		e.equal(P.snapshot(p).rate10,240)
+		P.settle(p,p.lastTick+5,false)
+		e.equal(p.coins10,1200)
+		e.truthy(P.expand(p,p.revision))
+		e.equal(p.coins10,0)
+		e.truthy(P.place(p,{uid=14,mode='Auto'}))
+		e.equal(P.snapshot(p).rate10,1040)
+		e.equal(P.snapshot(p).stored,1)
+		P.best(p)
+		e.equal(p.slots[14].x,-25)
+		e.equal(p.slots[13].x,-15)
+	end)
+	t.test("18 expansions reach 30, independent of other profiles",function()
+		local p,q=P.open(-112),P.open(-113)
+		p.coins10=10000000
+		for i=13,30 do
+			e.truthy(P.expand(p,p.revision))
+			e.equal(p.baseSlots,i)
+		end
+		local money=p.coins10
+		e.falsy(P.expand(p,p.revision))
+		e.equal(money,p.coins10)
+		e.equal(q.baseSlots,12)
+	end)
+
+	t.test("direct placement validates bounds, spacing and rotation",function()
+		local p=P.open(-116)
+		for i=1,2 do P.award(p,{id=1,skin=1,rate10=20}) end
+		e.equal(p.savedRate10,0)
+		e.falsy(P.place(p,{uid=1,x=0/0,z=2,rot=0}))
+		e.falsy(P.place(p,{uid=1,x=40,z=4,rot=0}))
+		e.truthy(P.place(p,{uid=1,x=2,z=4,rot=1}))
+		e.equal(p.slots[1].rot,1)
+		e.falsy(P.place(p,{uid=2,x=4,z=4,rot=0}))
+		e.truthy(P.place(p,{uid=1,x=-8,z=-8,rot=2}))
+		e.equal(p.savedRate10,20)
+		e.truthy(P.place(p,{uid=1,mode="Store"}))
+		e.equal(p.savedRate10,0)
+	end)
+end
