@@ -60,8 +60,10 @@ local function send(action,param)
 	requestId+=1
 	net.Request:FireServer(requestId,action,param)
 end
+local runner=require(Shared.ByteRun)(gui,send)
 local ui=box(gui,"Actions",0,0,1,1)
 ui.Size=P(1,0,1,0)
+local testControls=require(Shared.StudioControls)(ui,send)
 local wallet=box(ui,"Wallet",11,-10,226,89)
 local sw=anchored(wallet,0,1)
 local gear=box(wallet,"PC",120,1,40,40,nil,nil,true)
@@ -128,19 +130,32 @@ local buy=button(sheet,"Buy",12,269,251,52,"","9BFA52","25BA47")
 local best=button(sheet,"Best",273,269,141,52,"Best","55C4FF","2076E5")
 local Dock=require(Shared.GardenDock)
 local dock,layout
+local autoSell=button(sheet,"AutoSell",284,234,130,25,"Auto-sell: Off","716884","4B4163")
+autoSell.Caption.TextSize=13 autoSell.Visible=false
+local confirmAuto=false
+autoSell.Activated:Connect(function()
+	if not info.autoSell and not confirmAuto then
+		confirmAuto=true autoSell.Caption.Text="Confirm ON?"
+		subtitle.Text="Sell future duplicates only?"
+		return
+	end
+	confirmAuto=false send("AutoSell",info.revision)
+end)
 local function refresh()
 	if not info then return end
 	local p=info
+	if testControls then testControls(p.studio) end
 	local fmt=protocol.compact
 	if dock then dock.refresh(p) layout() end
 	money.Text="$"..fmt(p.coins10/10)
 	reach.Text=p.distance.."m"
 	gear.Position=U(59+math.ceil(reach.TextBounds.X/sw.Scale),1)
-	hint.Text=p.seated and ("Boost     "..p.xp.." XP   +"..p.speed.."/s") or ""
+	hint.Text=p.orderLeft and ("Pulse + G-Plex   ·   $"..fmt(p.orderBonus10/10).." in "..p.orderLeft.."s") or ""
 	if current==3 or current==4 then
 		title.Text="My AIs   "..p.used.." / "..p.slots
 		specs.Text="Balance  $"..fmt(p.coins10/10).."     +$"..fmt(p.rate10/10).."/s"
-		subtitle.Text="Stored   "..p.stored
+		autoSell.Caption.Text=confirmAuto and "Confirm ON?" or p.autoSell and "Auto-sell: ON" or "Auto-sell: Off"
+		subtitle.Text=confirmAuto and "Sell future duplicates only?" or "Stored: "..p.stored.."   ·   First finds protected"
 		buy.Caption.Text=p.price and "+1 Slot     $"..fmt(p.price) or "Max"
 	elseif current==1 then
 		specs.Text=p.xp.." XP     +"..p.speed.." XP/s     "..p.distance.."m"
@@ -244,7 +259,7 @@ local function inventory()
 	local y=0
 	for i=#info.rows,1,-1 do
 		local row=info.rows[i]
-		local status=info.positions[tostring(i)] and "Placed" or "Stored"
+		local status=info.positions[tostring(row.uid)] and "Placed" or "Stored"
 		local buttonRow=box(list,"Item"..i,4,y+2,383,48,"161F29",3,true)
 		buttonRow:SetAttribute("Row",i)
 		local titleLabel=txt(buttonRow,"Title",54,3,115,24,display(row.title),16,white,true)
@@ -253,7 +268,17 @@ local function inventory()
 		titleLabel.TextScaled=true
 		new("UITextSizeConstraint",titleLabel,{MaxTextSize=16})
 		txt(buttonRow,"Rate",166,0,102,48,"+$"..protocol.compact(row.rate10/10).."/s",15,mint)
-		txt(buttonRow,"Status",268,0,110,48,status.."   ›",15,status=="Stored" and gold or sky)
+		if not row.protected and status=="Stored" then
+			local sell=button(buttonRow,"Sell",274,7,102,34,"Sell $"..protocol.compact(row.sale10/10),"FFB74E","E86A2D")
+			sell.Caption.TextScaled=true new("UITextSizeConstraint",sell.Caption,{MaxTextSize=14})
+			local rev=info.revision
+			sell.Activated:Connect(function()
+				if sell.Caption.Text=="Confirm?" then send("Sell",{uid=row.uid,revision=rev})
+				else sell.Caption.Text="Confirm?" end
+			end)
+		else
+			txt(buttonRow,"Status",268,0,110,48,status.."   ›",15,status=="Stored" and gold or sky)
+		end
 		buttonRow.Activated:Connect(function() choose(row) end)
 		y+=53
 	end
@@ -264,6 +289,8 @@ end
 local function inspect(i)
 	if not info or i==current then close() return end
 	close() current=i
+	confirmAuto=false autoSell.Visible=i==4
+	subtitle.Size=U(i==4 and 270 or 414,21)
 	window(i,info)
 	title.Visible=i<5 specs.Visible=i<5 subtitle.Visible=i<5 buy.Visible=i<5
 	buy.Size=U(i<3 and 402 or 251,52) buy.Caption.Size=buy.Size buy.Edge.Size=U(buy.Size.X.Offset-4,3)
@@ -328,6 +355,10 @@ for i,key in {Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.
 	new("InputBinding",action,{KeyCode=key})
 	action.Pressed:Connect(function()
 		if Input:GetFocusedTextBox() or flying then return end
+  if runner.active then
+   if i==5 or i==11 then send("Home") elseif i==6 then send("Launch") end
+   return
+  end
 		if placing then
 			if i==5 then putAway() elseif i==7 then rotation=(rotation+1)%4 end
 			return
@@ -343,9 +374,10 @@ layout=function()
 	local v=gui.AbsoluteSize
 	sb.Scale=math.min(1.56,v.Y/736,v.X/670)
 	dock.layout(v)
-	bar.Position=P(.5,0,.46,-12)
+	bar.Position=P(.5,math.min(v.X*.30,276*sb.Scale),.46,-12)
+	percent.Position=U(-102,-11) percent.TextXAlignment=Enum.TextXAlignment.Right
 	sy.Scale=sb.Scale
-	prompt.Position=P(.5,0,.46,-12+226*sb.Scale)
+	prompt.Position=P(.5,0,.80,0)
 	bs.Scale=math.min(1,v.Y/550)
 	ts.Scale=math.min(1.3,(v.X-16)/440,v.Y/650)
 	tools.Position=P(.5,0,1,-math.max(82,112*ts.Scale))
@@ -367,13 +399,23 @@ end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 Input:GetPropertyChangedSignal("PreferredInput"):Connect(layout)
 layout()
-local fx
+local fx,film
 local generation=0
-local prop
+local prop,readyPose,oldFov,oldView,grade,oldFocus
+local chase=require(Shared.FlightShot)
+local function stopPose()
+ if readyPose then readyPose.stop() readyPose=nil end
+end
 local function reset()
+ runner.stop()
 	
 	generation+=1 flying=false
-	if fx then fx.Visible=false end
+ stopPose()
+ if grade then grade:Destroy() grade=nil end
+ if oldFov then camera.FieldOfView=oldFov oldFov=nil end
+ if oldView then camera.CFrame=oldView camera.Focus=oldFocus oldView=nil oldFocus=nil end
+	if film then film.cut() end
+ if fx then fx.Visible=false end
 	if prop then prop:Destroy() prop=nil end
 	camera.CameraType=Enum.CameraType.Custom
 	local ch=player.Character
@@ -383,7 +425,7 @@ end
 local minZoom,maxZoom=player.CameraMinZoomDistance,player.CameraMaxZoomDistance
 local zoomSession=0
 local function face(cf)
-	if flying or placing then return end
+	if flying or placing or runner.active then return end
 	local focus=cf.Position+V(0,1.7,0)
 	local garden=cf.Position.Z>25 and not (info and info.seated)
 	local height=garden and 16 or 5
@@ -417,89 +459,59 @@ if player.Character then task.spawn(track,player.Character) end
 
 fx=box(gui,"Discover",0,0,1,1)
 fx.Size=P(1,0,1,0) fx.Visible=false
-local film=require(Shared.Cine)(gui,fx,box,outlined,anchored,txt,button,new)
-local luck,zone,name,desc,skip=film.luck,film.zone,film.name,film.desc,film.skip
-local luckSize,ns=film.ls,film.ns
+film=require(Shared.Cine)(gui,fx,box,outlined,anchored,txt,button,new)
+local skip=film.skip
 require(Shared.SeedTheme)(gui)
 local fast=false
 skip.Activated:Connect(function() fast=true end)
 local function flight(data)
+ if flying then return end
 	close()
 	flying=true fast=false generation+=1  skip.Visible=true
 	local token=generation
 	ui.Visible=false fx.Visible=true toast.Text=""
-	local scale=film.start()
-	local start=time()
-	local d=data.d
-	local duration=2.14+d/108
-	local old=camera.CFrame
-	local distance=d<60 and d*152/60 or d<140 and 152+(d-60) or 232+d-140
+	local scale=film.start(data)
+	stopPose()
+ local d=data.d
+ oldView=camera.CFrame oldFocus=camera.Focus oldFov=camera.FieldOfView
+ grade=new('ColorCorrectionEffect',camera,{Name='LaunchGrade'})
+ local function active() return generation==token and not fast end
+	local distance=protocol.trackLength(d)
 	local target=V(0,-20.5,-distance)
 	local gpu=Shared.FlightCard:Clone()
 	local folder=Instance.new("Folder") folder.Name="LocalFlight" folder.Parent=workspace
 	prop=folder gpu.Parent=folder
 	camera.CameraType=Enum.CameraType.Scriptable
-	local release=motion(player.Character,gpu,function() return generation==token and not fast end)
-	if token~=generation then return end
-	local from=release or data.from+V(1.8,2,0)
-	film.flight()
-	start=time()
-	local base=gpu:FindFirstChild("PCB")
-	if base then
-		local a=new("Attachment",base,{Position=V(-1.7,0,0)})
-		local b=new("Attachment",base,{Position=V(1.7,0,0)})
-		new("Trail",base,{Attachment0=a,Attachment1=b,Color=ColorSequence.new(C("28EEFF"),C("876AFF")),Lifetime=.27,
-			LightEmission=.93,Transparency=NumberSequence.new(.22,1),WidthScale=NumberSequence.new(1,0)})
-	end
-	gpu:ScaleTo(.53)
-	local stage,lastPulse=0,-1
-	while generation==token and not fast do
-		local t=math.min(1,(time()-start)/duration)
-		local pos=from:Lerp(target,t)+V(0,4*t*(1-t)*(14+d*.053),0)
-		local meters=math.min(d,math.max(0,-pos.Z<152 and -pos.Z*60/152 or -pos.Z-92))
-		local nextStage=meters>=140 and 3 or meters>=60 and 2 or 1
-		if stage~=nextStage then
-			stage=nextStage lastPulse=time()
-			local item=data.stages[stage]
-			luck.Text=string.format("%.2fX",item[3]*data.baseLuck)
-			luck.TextColor3=C(({"FFEB61","68FAFF","FF87FC"})[stage])
-		end
-		local p=math.clamp((time()-lastPulse)/.36,0,1)
-		local a=stage==1 and 0 or data.stages[stage-1][3]*data.baseLuck
-		local b=data.stages[stage][3]*data.baseLuck
-		luck.Text=string.format("%.2fX",a+(b-a)*(1-(1-p)^3))
-		luckSize.Scale=scale*(1+math.sin(p*math.pi)*.25)
-		zone.Text=display(data.stages[stage][2])
-		gpu:PivotTo(F(pos)*A(-.26*math.cos(t*6.28),0,t*6.283))
-		camera.CFrame=CFrame.lookAt(pos+V(0,8+4*math.sin(t*math.pi),21+7*t),pos+V(0,2,-4))
-		if t>=1 then break end
-		Run.RenderStepped:Wait()
-	end
-	if token~=generation then return end
-	gpu:Destroy()
-	local fresh=true
-	for _,r in info.rows do
-		if r.uid~=data.row.uid and r.id==data.row.id and r.skin==data.row.skin and r.giant==data.row.giant then fresh=false break end
-	end
+	local still=game.GuiService.ReducedMotionEnabled
+	local release=not still and motion.pitch(player.Character,gpu,active,film,data,scale)
+ if token~=generation then return end
+ local from=release or data.from+V(1.8,2,0)
+ if not still and active() then chase(data,gpu,from,target,scale,active,film) end
+ if token~=generation then return end
 	local decision
 	if not fast then
 		film.impact()
-		decision=reveal(data,folder,target,scale,fresh,function() return generation==token and not fast end,film)
+		decision=reveal(data,folder,target,scale,data.fresh,active,film,gpu,grade,still)
 	end
 	if token~=generation then return end
-	camera.CFrame=old fx.Visible=false reset()
-	refresh() dock.pop()
+	fx.Visible=false reset()
+	refresh() if not data.sale10 and not still then dock.pop() end
 	if decision~="Again" then send("Home") end
-	if info.used>=info.slots then notice("Garden full! "..display(data.title).." stored") end
+	if data.sale10 then notice("Duplicate sold for $"..protocol.compact(data.sale10/10))
+	elseif info.used>=info.slots then notice("Garden full! "..display(data.title).." stored") end
 end
-Run.RenderStepped:Connect(function()
-	if object then
+Run.RenderStepped:Connect(function(dt)
+ if runner.active then
+  near=false stopPose() runner.step(dt)
+  return
+ end
+ if object then
 		local yaw=math.sin(time()*.82)*.45
 		previewCam.CFrame=CFrame.lookAt(focus+V(math.sin(yaw),current>=3 and .7 or .24,math.cos(yaw))*radius,focus)
 	end
 	local ch=player.Character
 	local root=ch and ch:FindFirstChild("HumanoidRootPart")
-	if not root then return end
+	if not root then stopPose() return end
 	if flying then
 		local h=ch:FindFirstChildOfClass("Humanoid")
 		if h then h:Move(Vector3.zero) end
@@ -510,16 +522,26 @@ Run.RenderStepped:Connect(function()
 	left.Visible=not near right.Visible=not near wallet.Visible=not near
 	dock.strip.Visible=not near and #dock.rows>0
 	back.Visible=near bar.Visible=near tap.Visible=near prompt.Visible=near
-	local power=protocol.power(workspace:GetServerTimeNow())
+	local power=info and info.studio and info.studio.power or protocol.power(workspace:GetServerTimeNow())
 	needle.Position=U(-14,284*(1-power))
 	percent.Text=math.floor(100*power).."%"
+	prompt.Text=info and info.studio and info.studio.power~=nil and "FIXED POWER · TAP TO THROW!" or info and info.distance>=60 and "TAP!   Low power = earlier zones" or "TAP TO THROW!"
 	if near and not flying and not placing and not current then
 		camera.CameraType=Enum.CameraType.Scriptable
-		local pos=v+V(2.6,2.35,8.9)
-		camera.CFrame=CFrame.lookAt(pos,pos+V(0,-.084,-1))
+		local aspect=camera.ViewportSize.X/camera.ViewportSize.Y
+  local distance=7.1*math.max(1,.78/aspect)/math.tan(math.rad(camera.FieldOfView*.5))*.70
+  local pos=v+V(1.08,2.15,distance)
+  camera.CFrame=CFrame.lookAt(pos,pos+V(0,-.106,-1))
+  camera.Focus=F(v+V(0,1,0))
+  if readyPose and (readyPose.root~=root or not readyPose.hand.Parent) then stopPose() end
+  if not readyPose then readyPose=motion.ready(ch) end
+  if readyPose then readyPose.hold(camera) end
+  sy.Scale=sb.Scale*(1+.033*math.sin(time()*5))
+  prompt.TextColor3=C(power>.99 and 'FFE443' or 'FFFFFF')
 	elseif not flying and not placing and camera.CameraType==Enum.CameraType.Scriptable then
 		camera.CameraType=Enum.CameraType.Custom
 	end
+	if readyPose and (not near or placing or current) then stopPose() end
 	if placing and preview then
 		local cursor=Input:GetMouseLocation()-game:GetService("GuiService"):GetGuiInset()
 		local point=project(cursor.X,cursor.Y)
@@ -539,7 +561,7 @@ local function install()
 	end
 	seat.Boost.Enabled=not info.seated and not placing and not current
 	local label=garden.Yard.Owner.Print
-	local visible=not placing and not flying and not current
+	local visible=not placing and not flying and not current and not runner.active
 	label.Enabled=visible garden.Yard.Rate.Print.Enabled=visible
 	for _,g in workspace.NeuroGarden:GetChildren() do
 		local y=g:FindFirstChild("Yard")
@@ -552,27 +574,40 @@ local function install()
 	local price=garden.Yard.Price
 	if not price:FindFirstChild("Expand") then
 		local click=new("ClickDetector",price,{MaxActivationDistance=45})
-		click.MouseClick:Connect(function() if not current and not flying and not placing and not near then inspect(6) end end)
+		click.MouseClick:Connect(function() if not current and not flying and not placing and not near and not runner.active then inspect(6) end end)
 		local p=new("ProximityPrompt",price,{Name="Expand",ObjectText="Garden",ActionText="Add Slot",MaxActivationDistance=11,RequiresLineOfSight=false})
-		p.Triggered:Connect(function() if not current and not flying and not placing then inspect(6) end end)
+		p.Triggered:Connect(function() if not current and not flying and not placing and not runner.active then inspect(6) end end)
 	end
-	price.Expand.Enabled=not current and not placing
+	price.Expand.Enabled=not current and not placing and not runner.active
 	for _,m in garden.Models:GetChildren() do
 		local pole=m:FindFirstChild("Handle")
 		if pole and not pole:FindFirstChild("Move") then
 			local p=new("ProximityPrompt",pole,{Name="Move",ActionText="Move",MaxActivationDistance=8,RequiresLineOfSight=false})
 			p.Triggered:Connect(function()
-				if not current and not flying and not placing then choose(info.rows[m:GetAttribute("Uid")]) end
+				if not current and not flying and not placing and not runner.active then
+					for _,row in info.rows do if row.uid==m:GetAttribute("Uid") then choose(row) break end end
+				end
 			end)
 		end
+  if pole and pole:FindFirstChild("Move") then pole.Move.Enabled=not runner.active end
 	end
 end
 net.Reply.OnClientEvent:Connect(function(id,p,event,data)
 	if id>requestId or p.userId~=player.UserId or (info and p.revision<info.revision) then return end
-	if not p.rows and info then p.rows=info.rows p.positions=info.positions end
-	if not p.rows then return end
+	if not p.rows and info then p.rows=info.rows p.positions=info.positions p.index=info.index end
+	p.catalog=p.catalog or (info and info.catalog)
+	if not p.rows or not p.catalog then return end
+	if info and p.orders>info.orders and not flying then notice("Dialogue complete!  +$"..protocol.compact(p.orderBonus10/10)) end
 	info=p
-	if not flying then refresh() end
+ if not flying then
+  local active=runner.active
+  if p.seated and p.run and not active then
+   close() stopPlace() stopPose() near=false
+  end
+  runner.update(p,gardenOf(p))
+  if runner.active or active then ui.Visible=not runner.active end
+  refresh()
+ end
 	if event=="Face" then
 		if waiting then startPlace(waiting) else task.defer(face,data) end
 	elseif event=="Flight" then

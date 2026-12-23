@@ -20,7 +20,12 @@ function E.Distance(xp,meter,target)
   local zone=assert(B.zones[target],"Unknown zone")
   reach=math.min(reach,zone.stop-1)
  end
- local d=math.floor(reach*(0.6+0.4*math.clamp(meter,0,1)))
+ -- Preserve the upper half of the meter and starter throws. A light tap can
+ -- always reach the valley, even after the player has trained past zone three.
+ local strength=math.clamp(meter,0,1)
+ local distance=reach*(0.6+0.4*strength)
+ if strength<.5 and reach>50 then distance=30+strength*2*(reach*.8-30) end
+ local d=math.floor(distance)
  for i=#B.zones,1,-1 do if d>=B.zones[i].start then return d,i end end
  return 0,1
 end

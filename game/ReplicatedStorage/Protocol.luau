@@ -1,6 +1,24 @@
 -- Net.Request(requestId, verb, parameter) -> Reply(id, personalState, event, data).
 -- Price, slot count, earnings and loot are always derived from server state.
-local P={Snapshot="Snapshot",StartSlots=12,MaxSlots=30,MaxZone=3}
+local P={Snapshot="Snapshot",StartSlots=12,MaxSlots=30,MaxZone=7,LaserRailX=10,CacheRailX=10,CacheStep=12,TurbineRailX=10,TurbineStep=16}
+-- The extended meadow spans 152 studs. Beyond it each metre is one stud.
+function P.trackLength(meters)
+	return if meters<60 then meters*152/60 else meters+92
+end
+function P.flightStages(zones)
+	local stages={}
+	for i=1,P.MaxZone do
+		local z=zones[i]
+		stages[i]={P.trackLength(z.start),z.name,z.luck}
+	end
+	return stages
+end
+function P.stageAt(stages,studs)
+	for i=#stages,2,-1 do
+		if studs>=stages[i][1] then return i end
+	end
+	return 1
+end
 function P.plotName(i)
 	return if i==1 then "Garden" else "Garden_"..i
 end

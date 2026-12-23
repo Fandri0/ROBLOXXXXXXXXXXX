@@ -1,5 +1,14 @@
 -- Display strings only. Profile IDs, balance and unlocks stay unchanged.
 local names={
+	["Стеклянный кэш"]="Glass Cache",["Турбинный зал"]="Turbine Hall",
+	["Сигнал"]="Signal",["Тик"]="Tick",["Узел"]="Knot",["Пиксель"]="Pixel",
+	["Азимут"]="Azimuth",["Эскиз"]="Sketch",["Пульсар"]="Pulsar",["Люмис"]="Lumis",
+	["Медная кузница"]="Copper Forge",["Луч"]="Ray",["Штрих"]="Stroke",["Кварц"]="Quartz",["Виток"]="Coil",
+	["Фотон"]="Photon",["Неон"]="Neon",["Солитон"]="Soliton",["Призмар"]="Prismar",
+	["Лазерная шина"]="Laser Bus",["Бит"]="Bit",["Скол"]="Shard",["Канал"]="Channel",["Модуль"]="Module",
+	["Вектор"]="Vector",["Спектр"]="Spectrum",["Гобелен"]="Tapestry",["Калейдоскоп"]="Kaleidoscope",
+	["Блик"]="Glint",["Ток"]="Current",["Ритм"]="Rhythm",["Дифракс"]="Diffrax",["Хрусталь"]="Crystal",
+	["Курсор"]="Cursor",["Циклон"]="Cyclone",["Фрактал"]="Fractal",
 	["Импульс"]="Pulse",["Отлив"]="Ebb",["Каскад"]="Cascade",["Прелом"]="Refraction",["Сдвиг"]="Shift",
 	["Квенсар"]="Quensar",["Мистраль"]="Mistral",["Сунар"]="Sunar",["Клодис"]="Clodis",["Миджар"]="Midjar",
 	["Джиплекс"]="G-Plex",["Сорайз"]="Sorise",["Джеминар"]="Geminar",["Дипсинк"]="DeepSync",["Грокот"]="Grokot",

@@ -1,7 +1,6 @@
 local display=require(game.ReplicatedStorage.DisplayNames)
 local scene=workspace:WaitForChild("NeuroGarden")
 local P=require(game.ReplicatedStorage.Protocol)
-local art=require(game.ReplicatedStorage.Sculpture)
 local owners={}
 local Plots={origin=P.origin}
 local function get(p) return scene:FindFirstChild(P.plotName(p.plotId)) end
@@ -20,17 +19,22 @@ function Plots.render(p)
 	end
 	for uid,pos in p.slots do
 		used+=1
-		local row=p.rows[uid]
+		local row=p.byUid[uid]
 		local name="AI_"..uid
 		local model=g.Models:FindFirstChild(name)
 		local cf=g:GetPivot()*CFrame.new(pos.x,row.giant and 5.12 or 3.61,pos.z)*CFrame.Angles(0,pos.rot*math.pi/2,0)
 		if not model then
-			model=art(row,cf)
+			-- Only the interaction point replicates. Each client owns its visual parts.
+			model=Instance.new("Model") model.WorldPivot=cf
+			model.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+			model:SetAttribute("CoreId",row.id) model:SetAttribute("Skin",row.skin)
+			model:SetAttribute("Giant",row.giant==true) model:SetAttribute("Hue",row.hue)
 			model.Name=name model:SetAttribute("Uid",uid)
 			local pole=Instance.new("Part")
 			pole.Name="Handle" pole.Size=Vector3.new(2,2,2) pole.CFrame=cf
 			pole.Anchored=true pole.Transparency=1 pole.CanCollide=false pole.CanTouch=false pole.CanQuery=false
-			pole.Parent=model
+			pole.Parent=model model.PrimaryPart=pole
+			pole:AddTag("GardenCore")
 			local label=Instance.new("BillboardGui") label.Name="Tag" label.Size=UDim2.fromOffset(170,48)
 			label.StudsOffsetWorldSpace=Vector3.new(0,row.giant and 5.8 or 4,0)
 			label.MaxDistance=53 label.Parent=pole
@@ -40,8 +44,9 @@ function Plots.render(p)
 			local outline=Instance.new("UIStroke") outline.Thickness=2 outline.Parent=text
 			model.Parent=g.Models
 		elseif (model:GetPivot().Position-cf.Position).Magnitude>.01 or model:GetPivot().LookVector:Dot(cf.LookVector)<.99 then
-			model:PivotTo(cf) model:SetAttribute('Rest',cf)
+			model:PivotTo(cf)
 		end
+		model:SetAttribute("Dialogue",uid==p.pulse and "Prompt" or uid==p.plex and "Reply" or nil)
 	end
 	yard.Rate.Print.Value.Text="$"..P.compact(p.savedRate10/10).."/s"
 end

@@ -6,14 +6,35 @@ local Profiles=require(script.Parent.Profiles)
 local Plots=require(script.Parent.Plots)
 local B=require(game.ServerStorage.Balance)
 local E=require(game.ServerStorage.Economy)
+local stages=P.flightStages(B.zones)
+local catalog={}
+for i=1,P.MaxZone do
+	for _,id in B.zones[i].pool do
+		local model=B.models[id]
+		table.insert(catalog,{id=id,name=model.name,hue=model.hue,zone=i})
+	end
+end
 local random=Random.new()
 local sessions={}
+local PC=require(script.Parent.PCSession)
+local Testing=require(script.Parent.StudioTesting)
 
-local function reply(s,id,event,data)
+local function reply(s,id,event,data,includeCatalog)
 	local snap=Profiles.snapshot(s.p)
 	snap.seated=s.seated
+	if includeCatalog or event=="Face" then snap.catalog=catalog end
+	snap.studio=Testing.state(s.p)
+ if s.seated then
+  snap.run=PC.state(s,workspace:GetServerTimeNow())
+  snap.run.cap=B.zones[P.MaxZone].nextXP
+  for i=1,P.MaxZone do
+   local z=B.zones[i]
+   if s.p.xp<z.nextXP or i==P.MaxZone then snap.run.base=z.xp snap.run.goal=z.nextXP break end
+  end
+ end
 	if event or id~=0 then
 		snap.rows=s.p.rows
+		snap.index=s.p.index
 		snap.positions={}
 		for uid,pos in s.p.slots do snap.positions[tostring(uid)]=pos end
 	end
@@ -21,7 +42,10 @@ local function reply(s,id,event,data)
 end
 
 local function sync(s)
-	Profiles.settle(s.p,time(),s.seated)
+	local now=time()
+ -- Previous sync precedes every claim; only credit the overlap with the active boost.
+ local extra=PC.bonus(s,now)
+ Profiles.settle(s.p,now,s.seated,extra)
 end
 
 local function move(s,destination)
@@ -52,7 +76,7 @@ local function connect(player)
 		s.occupant=seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 			sync(s)
 			local h=seat.Occupant
-			s.seated=h~=nil and h.Parent==player.Character
+			PC.seat(s,h~=nil and h.Parent==player.Character,workspace:GetServerTimeNow())
 			if h and not s.seated then h.Sit=false end
 			reply(s,0)
 		end)
@@ -80,18 +104,20 @@ local function launch(s,id)
 	if now<s.nextThrow then return end
 	s.nextThrow=now+3
 	local p=s.p
-	local first=not p.flags.first
+	local test=Testing.state(p)
+	local manual=test and test.power~=nil
+	local first=not p.flags.first and not manual
 	local t=(workspace:GetServerTimeNow()-math.clamp(s.player:GetNetworkPing(),0,.18))%2
-	local meter=first and 1 or P.power(t)
+	local meter=manual and test.power or (first and 1 or P.power(t))
 	local d,z=E.Distance(p.xp,meter,P.MaxZone)
 	local luck=E.Luck(p.equippedGpu,p.ownedGpuIds)
 	local row=first and {id=1,skin=1,giant=false,rate10=E.Rate10(1,1)} or E.Roll(z,luck,function() return random:NextNumber() end)
 	local model=B.models[row.id]
 	row.hue=model.hue
-	Profiles.award(p,row)
+	local fresh,sale10=Profiles.award(p,row)
 	Plots.render(p)
-	reply(s,id,"Flight",{row=row,first=first,d=d,zone=B.zones[z].name,rarity=model.rarity,
-		title=model.name,skin=B.skins[row.skin],perfect=meter==1,from=v,luck=luck*B.zones[z].luck,baseLuck=luck,stages={{0,B.zones[1].name,1},{60,B.zones[2].name,1.3},{140,B.zones[3].name,1.7}}})
+	reply(s,id,"Flight",{row=row,fresh=fresh,sale10=sale10,first=first,d=d,zone=B.zones[z].name,rarity=model.rarity,
+		title=model.name,skin=B.skins[row.skin],perfect=meter==1,power=meter,from=v,luck=luck*B.zones[z].luck,baseLuck=luck,stages=stages})
 end
 
 Net.Request.OnServerEvent:Connect(function(player,id,action,a)
@@ -102,13 +128,23 @@ Net.Request.OnServerEvent:Connect(function(player,id,action,a)
 	s.lastId,s.nextRead=id,now+.08
 	local p=s.p
 	sync(s)
-	if action==P.Snapshot then reply(s,id)
+	if action=="CatchChip" then
+  if PC.claim(s,a,workspace:GetServerTimeNow()) then reply(s,0) end
+ elseif action=="StudioTest" then
+		local ok,msg=Testing.apply(p,a)
+		if ok then Plots.render(p) end
+		reply(s,id,"Notice",msg)
+	elseif action==P.Snapshot then reply(s,id,nil,nil,true)
 	elseif action=="Buy" then
 		if now<s.nextBuy then return end
 		s.nextBuy=now+.7
 		local ok,msg=Profiles.expand(p,a)
 		if ok then Plots.render(p) end
 		reply(s,id,ok and "Bought" or "Notice",msg)
+	elseif action=="Sell" or action=="AutoSell" then
+		local change=action=="Sell" and Profiles.sell or Profiles.toggleSale
+		local _,msg=change(p,a)
+		reply(s,id,"Notice",msg)
 	elseif action=="Place" then
 		local ok,msg=Profiles.place(p,a)
 		if ok then Plots.render(p) end

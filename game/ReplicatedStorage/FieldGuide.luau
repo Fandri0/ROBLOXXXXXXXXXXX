@@ -1,19 +1,4 @@
 local display=require(script.Parent.DisplayNames)
-local models={{["id"]=1,["name"]="Импульс",["rarity"]="Обычный",["rarityId"]=1,["source"]="Бросок",["seasonal"]=false,["shape"]="Дуги",["hue"]=197,["income"]=2,["zone"]=1,["weight"]=6500,["rank"]=1,["rates10"]={20,30,60,100,200}},
-{["id"]=2,["name"]="Отлив",["rarity"]="Обычный",["rarityId"]=1,["source"]="Бросок",["seasonal"]=false,["shape"]="Кольцо",["hue"]=182,["income"]=4,["zone"]=2,["weight"]=6500,["rank"]=1,["rates10"]={40,60,120,200,400}},
-{["id"]=11,["name"]="Каскад",["rarity"]="Необычный",["rarityId"]=2,["source"]="Бросок",["seasonal"]=false,["shape"]="Пластины",["hue"]=140,["income"]=4,["zone"]=1,["weight"]=2600,["rank"]=2,["rates10"]={40,60,120,200,400}},
-{["id"]=12,["name"]="Прелом",["rarity"]="Необычный",["rarityId"]=2,["source"]="Бросок",["seasonal"]=false,["shape"]="Двойная призма",["hue"]=190,["income"]=8,["zone"]=2,["weight"]=2600,["rank"]=2,["rates10"]={80,120,240,400,800}},
-{["id"]=13,["name"]="Сдвиг",["rarity"]="Необычный",["rarityId"]=2,["source"]="Бросок",["seasonal"]=false,["shape"]="Срезы",["hue"]=326,["income"]=12,["zone"]=3,["weight"]=650000,["rank"]=1,["rates10"]={120,180,360,600,1200}},
-{["id"]=21,["name"]="Квенсар",["rarity"]="Редкий",["rarityId"]=3,["source"]="Бросок",["seasonal"]=false,["shape"]="Рамки",["hue"]=270,["income"]=10,["zone"]=1,["weight"]=790,["rank"]=3,["rates10"]={100,150,300,500,1000}},
-{["id"]=22,["name"]="Мистраль",["rarity"]="Редкий",["rarityId"]=3,["source"]="Бросок",["seasonal"]=false,["shape"]="Спираль",["hue"]=23,["income"]=20,["zone"]=2,["weight"]=790,["rank"]=3,["rates10"]={200,300,600,1000,2000}},
-{["id"]=23,["name"]="Сунар",["rarity"]="Редкий",["rarityId"]=3,["source"]="Бросок",["seasonal"]=false,["shape"]="Эквалайзер",["hue"]=345,["income"]=26,["zone"]=3,["weight"]=260000,["rank"]=2,["rates10"]={260,390,780,1300,2600}},
-{["id"]=30,["name"]="Клодис",["rarity"]="Эпический",["rarityId"]=4,["source"]="Бросок",["seasonal"]=false,["shape"]="Солнце",["hue"]=24,["income"]=40,["zone"]=1,["weight"]=100,["rank"]=4,["rates10"]={400,600,1200,2000,4000}},
-{["id"]=31,["name"]="Миджар",["rarity"]="Эпический",["rarityId"]=4,["source"]="Бросок",["seasonal"]=false,["shape"]="Веер",["hue"]=293,["income"]=64,["zone"]=3,["weight"]=79000,["rank"]=3,["rates10"]={640,960,1920,3200,6400}},
-{["id"]=39,["name"]="Джиплекс",["rarity"]="Легендарный",["rarityId"]=5,["source"]="Бросок",["seasonal"]=false,["shape"]="Узел",["hue"]=154,["income"]=80,["zone"]=1,["weight"]=10,["rank"]=5,["rates10"]={800,1200,2400,4000,8000}},
-{["id"]=40,["name"]="Сорайз",["rarity"]="Легендарный",["rarityId"]=5,["source"]="Бросок",["seasonal"]=false,["shape"]="Рамки",["hue"]=202,["income"]=72,["zone"]=2,["weight"]=100,["rank"]=4,["rates10"]={720,1080,2160,3600,7200}},
-{["id"]=41,["name"]="Джеминар",["rarity"]="Легендарный",["rarityId"]=5,["source"]="Бросок",["seasonal"]=false,["shape"]="Двойная звезда",["hue"]=242,["income"]=128,["zone"]=3,["weight"]=10999,["rank"]=4,["rates10"]={1280,1920,3840,6400,12800}},
-{["id"]=47,["name"]="Дипсинк",["rarity"]="Мифический",["rarityId"]=6,["source"]="Бросок",["seasonal"]=false,["shape"]="Волна",["hue"]=227,["income"]=120,["zone"]=2,["weight"]=10,["rank"]=5,["rates10"]={1200,1800,3600,6000,12000}},
-{["id"]=100,["name"]="Грокот",["rarity"]="Секретный",["rarityId"]=12,["source"]="Бросок",["seasonal"]=false,["shape"]="Разлом",["hue"]=265,["income"]=48000,["zone"]=3,["weight"]=1,["rank"]=5,["rates10"]={480000,720000,1440000,2400000,4800000}}}
 local art=require(script.Parent.Sculpture)
 local dock=require(script.Parent.GardenDock)
 local C=Color3.fromHex
@@ -23,7 +8,7 @@ return function(sheet,box,txt,outline,stroke,new,button,close,send)
 	stroke(top,"120D18",2)
 	local grad=new("UIGradient",top,{Rotation=90})
 	local body=box(sheet,"Catalog",5,55,416,272)
-	local scroll=new("ScrollingFrame",body,{Name="Pages",Size=UDim2.fromOffset(416,270),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=5,CanvasSize=UDim2.fromOffset(0,466)})
+	local scroll=new("ScrollingFrame",body,{Name="Pages",Position=UDim2.fromOffset(0,25),Size=UDim2.fromOffset(416,245),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=5,CanvasSize=UDim2.fromOffset(0,0)})
 	local shop=box(sheet,"Store",7,56,412,270)
 	local emblem=box(sheet,"Emblem",-6,-3,55,55,"FFFFFF",3)
 	stroke(emblem,"110E20",2)
@@ -37,26 +22,57 @@ return function(sheet,box,txt,outline,stroke,new,button,close,send)
 	outline(txt(shop,"Equipment",0,141,412,40,"Equipment",19,"FFFFFF"))
 	local last
 	buy.Activated:Connect(function() if last and last.price then send("Buy",last.revision) end end)
+	local colors={"B3C8ED","FFCB35","5DE8FF","44FC9D","FF72D7","FF965A"}
+	local labels={"Basic","Gold","Diamond","Emerald","Rainbow","Giant"}
+	local widths={56,50,79,77,82,59}
+	local offset=3
+	for i,label in labels do
+		outline(txt(body,"Key"..i,offset,0,widths[i],22,label,13,colors[i]),1.5)
+		offset+=widths[i]
+	end
 	local function pages(p)
 		scroll:ClearAllChildren()
-		local seen={}
-		for _,row in p.rows do seen[row.id]=row end
-		local count=0
+		local models=p.catalog
+		scroll.CanvasSize=UDim2.fromOffset(0,math.ceil(#models/4)*133+6)
+		local count,styles=0,0
 		for i,m in models do
-			local owned=seen[m.id]
+			local mask=p.index[tostring(m.id)] or 0
+			local owned=mask~=0
 			if owned then count+=1 end
-			local block=box(scroll,"Entry"..i,3+102*((i-1)%4),5+115*math.floor((i-1)/4),95,108,owned and "236AB9" or "202733",4)
+			local block=box(scroll,"Entry"..i,3+102*((i-1)%4),5+133*math.floor((i-1)/4),95,126,owned and "236AB9" or "202733",5,true)
 			stroke(block,"070813",2)
 			local label=outline(txt(block,"Zone",0,1,95,18,"Zone "..m.zone,12,"92ECFF"))
+			local found={}
+			for k=1,6 do
+				local known=bit32.btest(mask,2^(k-1))
+				local mark=box(block,"Mark"..k,5+(k-1)*14,106,k==6 and 16 or 11,14,known and colors[k] or "0C1C35",3)
+				if k==6 then
+					txt(mark,"Giant",0,0,16,14,"XL",10,known and "2B192B" or "668197")
+				elseif known then
+					styles+=1 table.insert(found,k)
+				end
+			end
 			if owned then
-				dock.preview(block,art(owned,CFrame.new()),4,18,87,65,Vector3.new(.2,.13,1),2.25)
+				local selected=#found
+				local function preview()
+					local skin=found[selected]
+					local old=block:FindFirstChildOfClass("ViewportFrame")
+					if old then old:Destroy() end
+					local row={id=m.id,hue=m.hue,skin=skin}
+					dock.preview(block,art(row,CFrame.new()),4,18,87,62,Vector3.new(.2,.13,1),2.25)
+					label.Text="Z"..m.zone.."  ·  "..labels[skin] label.TextColor3=C(colors[skin])
+				end
+				preview()
+				block.Activated:Connect(function() selected=selected%#found+1 preview() end)
 			else
 				outline(txt(block,"Lock",0,17,95,65,"?",41,"65728A"),3)
 			end
 			local t=outline(txt(block,"Title",3,79,89,25,owned and display(m.name) or "Locked",14,owned and "FFFFFF" or "A4A7B0"))
 			t.TextScaled=true new("UITextSizeConstraint",t,{MaxTextSize=14})
 		end
-		title.Text="Index   "..count.." / "..#models
+		title.Text="Index  "..count.."/"..#models.."    Skins  "..styles.."/"..(#models*5)
+		title.TextScaled=true
+		if not title:FindFirstChildOfClass('UITextSizeConstraint') then new('UITextSizeConstraint',title,{MaxTextSize=21}) end
 	end
 	local function show(i,p)
 		last=p
