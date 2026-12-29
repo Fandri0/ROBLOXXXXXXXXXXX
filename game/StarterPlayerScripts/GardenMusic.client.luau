@@ -1,6 +1,6 @@
--- Use Garden Drift in fresh places. Set SoundService.MusicId to override it,
+-- Use Blue Canopy by default. Set SoundService.MusicId to override it,
 -- or set the attribute to an empty string to disable music.
-local DEFAULT_MUSIC_ID="101403974541043"
+local DEFAULT_MUSIC_ID="93862285894328"
 local Players=game:GetService("Players")
 local SoundService=game:GetService("SoundService")
 local TweenService=game:GetService("TweenService")
@@ -41,7 +41,7 @@ local function loadMusic()
 	output.Name="GardenMusic"
 	output.Parent=SoundService
 	local track=Instance.new("AudioPlayer")
-	track.Name="GardenDrift"
+	track.Name="Background"
 	track.Volume=0
 	track.Looping=true
 	track.Asset="rbxassetid://"..id
