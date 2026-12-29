@@ -1,5 +1,7 @@
 -- A GPU charges on impact. The server has already chosen the only model shown here.
 local display=require(script.Parent.DisplayNames)
+local feedback=require(script.Parent.GardenFeedback)
+local foley=require(script.Parent.GardenSFX)
 local Run=game:GetService('RunService')
 local art=require(script.Parent.Sculpture)
 local compact=require(script.Parent.Protocol).compact
@@ -171,6 +173,7 @@ return function(data,folder,target,scale,fresh,active,hud,gpu,grade,still)
  end
  local function revealCore()
   gpu:Destroy()
+  feedback.result(data,level)
   core,animate=art(row,F(pivot)) core.Parent=folder
   local bounds,extent=core:GetBoundingBox()
   local halfHeight=math.abs(bounds.Position.Y-pivot.Y)+extent.Y*.5
@@ -198,6 +201,7 @@ return function(data,folder,target,scale,fresh,active,hud,gpu,grade,still)
  local charge,blackout,release=1.02,.18,1.2
  local spin=require(script.Parent.ThrowMotion).rotor(gpu)
  local cue=require(script.Parent.LandingCue)(folder,ground,row.id,tint)
+ if not data.preview then foley.play(if row.giant or data.perfect then "Heavy" else "Land") end
  local start=time()
  while active() do
   local t=time()-start local elapsed=t-release

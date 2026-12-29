@@ -2,9 +2,6 @@
 local V,F,A,C=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromHex
 local function unit(x) return math.clamp(x,0,1) end
 return function(folder,ground,id,tint)
-	local click=Instance.new('Sound')
-	click.SoundId='rbxasset://sounds/volume_slider.ogg' click.Volume=.28 click.PlaybackSpeed=1.6
-	click.Parent=folder click:Play()
 	if id~=44 and id~=43 and id~=42 and id~=39 and id~=47 and id~=100 and id~=45 then return end
 	local group=Instance.new('Model') group.Name='Omen' group.WorldPivot=F()
 	local dark=C('101530')

@@ -215,11 +215,6 @@ return function(data,gpu,from,target,scale,active,hud)
  sparks.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.12),NumberSequenceKeypoint.new(.24,.57),NumberSequenceKeypoint.new(1,0)})
  sparks.Parent=gpu.PCB sparks:Emit(21)
  local lamp=Instance.new('PointLight') lamp.Color=C('8AF9FF') lamp.Range=12 lamp.Brightness=2 lamp.Parent=gpu.PCB
- local blast
- if hud.strong then
-  blast=Instance.new('Sound') blast.SoundId='rbxasset://sounds/impact_explosion_03.mp3'
-  blast.Volume=.29 blast.PlaybackSpeed=1.53 blast.Parent=gpu blast:Play()
- end
  local stage,pulse=0,0
  local init=time()
  local launch=gpu:GetPivot().Rotation

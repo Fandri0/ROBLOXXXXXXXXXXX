@@ -1,4 +1,5 @@
 local display=require(script.Parent.DisplayNames)
+local foley=require(script.Parent.GardenSFX)
 local art=require(script.Parent.Sculpture)
 local dock=require(script.Parent.GardenDock)
 local C=Color3.fromHex
@@ -20,6 +21,23 @@ return function(sheet,box,txt,outline,stroke,new,button,close,send)
 	local gear=button(shop,"PC",8,190,190,51,"My PC","8DE7FF","2576ED")
 	local card=button(shop,"Card",214,190,190,51,"GPU","FFDB58","FF8519")
 	outline(txt(shop,"Equipment",0,141,412,40,"Equipment",19,"FFFFFF"))
+	local function setting(name,x,width,caption,topColor,bottomColor)
+		local control=button(sheet,name,x,7,width,34,caption,topColor,bottomColor)
+		control.Visible=false
+		control.ZIndex=4
+		control.Caption.TextSize=15
+		control.Caption.ZIndex=5
+		return control
+	end
+	local musicButton=setting("Music",166,105,"Music On","49DDCF","12869D")
+	local sfxButton=setting("SFX",279,92,foley.enabled() and "SFX On" or "SFX Off","65CCFF","3078D5")
+	sfxButton.Activated:Connect(function()
+		sfxButton.Caption.Text=if foley.toggle() then "SFX On" else "SFX Off"
+	end)
+	local function layoutAudio()
+		musicButton.Visible=shop.Visible and musicButton:GetAttribute("Available")==true
+	end
+	musicButton:GetAttributeChangedSignal("Available"):Connect(layoutAudio)
 	local last
 	buy.Activated:Connect(function() if last and last.price then send("Buy",last.revision) end end)
 	local colors={"B3C8ED","FFCB35","5DE8FF","44FC9D","FF72D7","FF965A"}
@@ -77,6 +95,9 @@ return function(sheet,box,txt,outline,stroke,new,button,close,send)
 	local function show(i,p)
 		last=p
 		body.Visible=i==5 shop.Visible=i==6
+		title.Size=UDim2.fromOffset(i==6 and 98 or 312,44)
+		sfxButton.Visible=shop.Visible
+		layoutAudio()
 		blur.Size=10
 		local id=({4,4,3,3,1,2})[i]
 		local palette=({{"ACDEFF","1971E5"},{"FF5B9F","DA0036"},{"FFE994","FA8F22"},{"74ECFF","266BAA"}})[id]

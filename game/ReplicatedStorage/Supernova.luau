@@ -3,10 +3,7 @@ local V,F,A,C=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromHex
 local pi,sin,cos=math.pi,math.sin,math.cos
 local function clamp(x) return math.clamp(x,0,1) end
 local function smooth(x) x=clamp(x) return x*x*(3-2*x) end
-local function sound(parent,name,volume,speed)
- local s=Instance.new('Sound') s.SoundId='rbxasset://sounds/'..name s.PlaybackSpeed=speed s.Volume=volume
- s.Parent=parent s:Play() return s
-end
+local foley=require(script.Parent.GardenSFX)
 local function anchor(folder,p)
  local a=Instance.new('Part') a.Name='Firework' a.Anchored=true a.CanCollide=false a.CanTouch=false a.CanQuery=false a.CastShadow=false
  a.Transparency=1 a.Size=V(.1,.1,.1) a.Position=p a.Parent=folder return a
@@ -50,12 +47,15 @@ return function(folder,pivot,tint,level,giant)
   bursts[i]=fountain(anchor(folder,q),palette[(i-1)%4+1],12.6*k)
  end
  local nova=fountain(hub,tint,23*k)
- local hum=sound(folder,'action_falling.ogg',0,.47) hum.TimePosition=3.1
- local notes={.85,1.07,1.276,1.7,2.14,2.55}
+ local hum=Instance.new("Sound")
+ hum.SoundId="rbxasset://sounds/action_falling.ogg"
+ hum.Volume=0 hum.PlaybackSpeed=.47 hum.Parent=folder
+ hum:Play() hum.TimePosition=3.1
  local cue=0 local rim,windDone
  local show={}
  function show.charge(t,u,warp)
-  hum.Volume=.39*smooth(u)*(1-warp) hum.PlaybackSpeed=.49+.84*u
+  hum.Volume=if foley.enabled() then .22*smooth(u)*(1-warp) else 0
+  hum.PlaybackSpeed=.49+.84*u
   local z=1-smooth(warp*1.35)
   for i,node in nodes do
    local a=2*pi*i/#nodes+t*2.7+u*u*5
@@ -67,7 +67,6 @@ return function(folder,pivot,tint,level,giant)
   if not rim then
    hum:Stop()
    rim=Instance.new('Highlight') rim.Name='Incandescent' rim.FillColor=C('0C0824') rim.OutlineColor=white rim.Parent=core
-   sound(folder,'impact_explosion_03.mp3',.44,level==3 and .76 or .96)
    nova:Emit(level==3 and 77 or 56)
   end
   if t<1.6 then
@@ -78,7 +77,6 @@ return function(folder,pivot,tint,level,giant)
   -- Offset the salvos rather than flashing the whole display repeatedly.
   while cue<#bursts and t>=.24+.14*cue do
    cue+=1 bursts[cue]:Emit(25)
-   sound(folder,'volume_slider.ogg',.12,notes[cue])
   end
   if t<1.3 then
    for i,n in nodes do

@@ -5,6 +5,7 @@ local sin,cos,pi=math.sin,math.cos,math.pi
 local function sat(x) return math.clamp(x,0,1) end
 local function smooth(x) x=sat(x) return x*x*(3-2*x) end
 local Motion={}
+local foley=require(script.Parent.GardenSFX)
 function Motion.rotor(gpu)
  local blades={}
  for _,p in gpu:GetChildren() do
@@ -113,7 +114,8 @@ function Motion.pitch(ch,gpu,active,film,data,scale)
     elseif age<1.45 then t=.64+.28*(age-.64)/.81
     else t=.92+(age-1.45)*1.46 end
     matte=smooth(age/1.03)
-    windSound.Volume=.36*matte windSound.PlaybackSpeed=.63+.52*matte
+    windSound.Volume=if foley.enabled() then .28*matte else 0
+    windSound.PlaybackSpeed=.63+.52*matte
     charge.Rate=86*matte
    end
    local wind=smooth((t-.12)/.77)
@@ -134,6 +136,7 @@ function Motion.pitch(ch,gpu,active,film,data,scale)
    point=r.hold(cam)
    film.wind(data,t,scale,matte)
    if t>=1.19 then
+    foley.play(if data.perfect then "Perfect" else "Throw")
     if charge then charge.Rate=0 charge:Emit(44) windSound:Destroy() end
     task.spawn(function()
      local release=time()

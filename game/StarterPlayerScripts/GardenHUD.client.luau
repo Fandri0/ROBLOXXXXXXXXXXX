@@ -61,6 +61,7 @@ local function send(action,param)
 	net.Request:FireServer(requestId,action,param)
 end
 local runner=require(Shared.ByteRun)(gui,send)
+local feedback=require(Shared.GardenFeedback)
 local ui=box(gui,"Actions",0,0,1,1)
 ui.Size=P(1,0,1,0)
 local testControls=require(Shared.StudioControls)(ui,send)
@@ -292,6 +293,7 @@ local function inspect(i)
 	confirmAuto=false autoSell.Visible=i==4
 	subtitle.Size=U(i==4 and 270 or 414,21)
 	window(i,info)
+	feedback.menu()
 	title.Visible=i<5 specs.Visible=i<5 subtitle.Visible=i<5 buy.Visible=i<5
 	buy.Size=U(i<3 and 402 or 251,52) buy.Caption.Size=buy.Size buy.Edge.Size=U(buy.Size.X.Offset-4,3)
 	local garden=gardenOf(info)
@@ -598,6 +600,7 @@ net.Reply.OnClientEvent:Connect(function(id,p,event,data)
 	p.catalog=p.catalog or (info and info.catalog)
 	if not p.rows or not p.catalog then return end
 	if info and p.orders>info.orders and not flying then notice("Dialogue complete!  +$"..protocol.compact(p.orderBonus10/10)) end
+	feedback.sync(info,p,event)
 	info=p
  if not flying then
   local active=runner.active

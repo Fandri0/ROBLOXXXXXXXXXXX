@@ -22,9 +22,7 @@ local function key(par,name,x,y,w,h,top,bot)
  obj('UICorner',o,{CornerRadius=UDim.new(0,14)}) line(o,'0D1025',4)
  obj('UIGradient',o,{Rotation=90,Color=ColorSequence.new(C(top),C(bot))}) return o
 end
-local function sound(parent,pitch)
- local s=obj('Sound',parent,{SoundId='rbxasset://sounds/volume_slider.ogg',Volume=.19,PlaybackSpeed=pitch}) s:Play() game:GetService('Debris'):AddItem(s,2)
-end
+local foley=require(script.Parent.GardenSFX)
 local function display(gui,screen)
  local panel=obj('SurfaceGui',gui,{Name='ByteRunMonitor',Adornee=screen,Face=Enum.NormalId.Back,LightInfluence=0,CanvasSize=Vector2.new(640,432),SizingMode=Enum.SurfaceGuiSizingMode.FixedSize,MaxDistance=45})
  local sky=rect(panel,0,0,640,432,'FFFFFF') sky.ClipsDescendants=true
@@ -176,9 +174,9 @@ return function(gui,send)
    fast=false flash=-10 blocked=0 phase=0 bar=0
   end
   if p.run.boost>now and not fast then
-   flash=time() banner.Text='OVERCLOCK!  2x XP' sound(root,1.52)
+   flash=time() banner.Text='OVERCLOCK!  2x XP' foley.play("Overclock")
   elseif previous and p.xp>previous.xp and (p.zone~=previous.zone or p.xp==p.run.cap or math.floor(p.distance/5)>math.floor(previous.distance/5)) and time()-flash>1 then
-   flash=time() banner.Text=p.xp==p.run.cap and 'MAX POWER!' or 'POWER UP!  '..p.distance..'m' sound(root,1.23)
+   flash=time() banner.Text=p.xp==p.run.cap and 'MAX POWER!' or 'POWER UP!  '..p.distance..'m' foley.play("Power")
   end
   snap=p previous=p fast=p.run.boost>now
  end
