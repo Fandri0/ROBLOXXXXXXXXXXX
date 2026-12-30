@@ -1,8 +1,11 @@
 local Run=game:GetService('RunService')
-local display=require(script.Parent.DisplayNames)
 local protocol=require(script.Parent.Protocol)
-local traceColors={'86FF8F','52F5FF','FF6CFF','FF9145','FFD145','80FBFF','FFE45C'}
-local hudColors={'FFEC75','79FFFC','FFA5FC','FFB477','FFDF68','9CFFFF','FFF38A'}
+local route=require(script.Parent.ZoneRoute)
+local scenery=require(script.Parent.ZoneScenery)
+local atmosphere=require(script.Parent.ZoneAir)
+local visibility=require(script.Parent.ZoneVisibility)
+local flightWake=require(script.Parent.FlightWake)
+local traceColors={'86FF8F','52F5FF','FF6CFF','FF9145','FFD145','80FBFF','FFE45C','FF438D','F65921','4A68EB','B68FFF','19BCAB','FF729F','AF6CFF','55EEFF','42EDE0','9DDDFF','A5FF51','8DEAFF','FF65CF'}
 local motion=require(script.Parent.ThrowMotion)
 local V,F,A,C=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromHex
 local sin,cos,pi=math.sin,math.cos,math.pi
@@ -14,25 +17,37 @@ local function trail(base,width,life,shade,y,alpha)
  local tr=Instance.new('Trail') tr.Attachment0=a tr.Attachment1=b tr.FaceCamera=true
  tr.Lifetime=life tr.LightEmission=.88 tr.Color=ColorSequence.new(C('F5FFFF'),C(shade))
  tr.Transparency=NumberSequence.new(alpha,1) tr.WidthScale=NumberSequence.new(1,.08) tr.Parent=base
+ return tr
 end
--- Fixed trace segments switch on just ahead of the card. They belong to the
--- flight folder, not the spinning GPU, and are discarded even on Skip/respawn.
+-- Reuse seven pairs of lights across the whole route, including the longest throws.
 local function traces(folder,target,stages)
- local pieces={}
- for i=1,math.ceil(-target.Z/8) do
+ local last=math.ceil(-target.Z/8)
+ local lights={}
+ for i=1,7 do
+  local pair={}
   for _,side in {-1,1} do
    local p=Instance.new('Part') p.Name='CircuitTrace'
    p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false
-   p.Size=V(.23,.08,7.72) p.Position=V(side*3.25,target.Y-1.34,4-8*i)
-   p.Material=Enum.Material.Neon p.Transparency=1
-   p.Color=C(traceColors[protocol.stageAt(stages,-p.Position.Z)])
-   p.Parent=folder pieces[p]=p.Position.Z
+   p.Size=V(.23,.08,7.72) p.Material=Enum.Material.Neon p.Transparency=1
+   p.Parent=folder pair[side]=p
   end
+  lights[i]=pair
  end
  return function(z)
-  for p,at in pieces do
-   local alpha=1-unit((20-math.abs(z-at-5))/14)
-   if alpha~=p.Transparency then p.Transparency=alpha end
+  local mid=math.round((9-z)/8)
+  for i=mid-3,mid+3 do
+   local pair=lights[i%7+1]
+   local at=4-8*i
+   if i>=1 and i<=last and pair.index~=i then
+    pair.index=i
+    local color=C(traceColors[protocol.stageAt(stages,-at)])
+    for _,side in {-1,1} do
+     pair[side].Position=V(side*3.25,target.Y-1.34,at)
+     pair[side].Color=color
+    end
+   end
+   local alpha=if i<1 or i>last then 1 else 1-unit((20-math.abs(z-at-5))/14)
+   pair[-1].Transparency=alpha pair[1].Transparency=alpha
   end
  end
 end
@@ -100,11 +115,13 @@ local function forgePulse(folder,stages,target)
    table.insert(row.jets,jet)
   end
  end
- return function(z)
+ return function(z,cut)
   for _,row in rows do
    if not row.fired and -z>=row.at-10 then
     row.fired=true
-    for _,jet in row.jets do jet:Emit(25) end
+    if not cut or -z<=row.at+10 then
+     for _,jet in row.jets do jet:Emit(25) end
+    end
    end
    for _,pair in row.lights do pair[1].Transparency=unit(math.abs(z+pair[2])/7) end
   end
@@ -177,20 +194,32 @@ local function turbinePulse(folder,stages,target)
   end
  end
 end
-return function(data,gpu,from,target,scale,active,hud)
+local function chase(data,gpu,from,target,active,hud,sight,effects,landingReady)
  local cam=workspace.CurrentCamera
  local d=data.d
- local duration=2.05+d/113
+ local duration=data.duration or protocol.flightDuration(d,data.quick)
+ local span=from.Z-target.Z
+ local cutColor=C('070F26'):Lerp(C(traceColors[data.zoneId or #data.stages]),.18)
+ local updateWake=flightWake(effects,duration)
  gpu:ScaleTo(.58)
- local lightTrack=traces(gpu.Parent,target,data.stages)
- local pulseRails=railPulse(gpu.Parent,data.stages,target)
- local forge=forgePulse(gpu.Parent,data.stages,target)
- local cache=cachePulse(gpu.Parent,data.stages,target)
- local turbine=turbinePulse(gpu.Parent,data.stages,target)
+ local horizon=atmosphere(gpu.Parent,data.stages)
+ local landmarks,finishLandmarks=scenery.flight(data,gpu.Parent,from,target)
+ local folder=if data.quick then effects else gpu.Parent
+ local lightTrack=traces(folder,target,data.stages)
+ -- Omit sets left behind by the cut, allowing for the camera behind the card.
+ local function sector(index,build)
+  local exit=data.stages[index+1]
+  if data.quick and exit and -target.Z-exit[1]>170 then return end
+  return build(folder,data.stages,target)
+ end
+ local pulseRails=sector(4,railPulse)
+ local forge=sector(5,forgePulse)
+ local cache=sector(6,cachePulse)
+ local turbine=sector(7,turbinePulse)
  local wake,wakePivot,wakeOffsets,wakeStart
  local garden=workspace:FindFirstChild('NeuroGarden')
  local hall=garden and garden:FindFirstChild('TurbineHall')
- wake=hall and hall:FindFirstChild('WakeRotor',true)
+ wake=(not data.quick or turbine) and hall and hall:FindFirstChild('WakeRotor',true)
  if wake and wake:IsA('Model') then
   wakePivot=wake:GetPivot()
   wakeOffsets={}
@@ -202,9 +231,12 @@ return function(data,gpu,from,target,scale,active,hud)
   end
  end
  local spin=motion.rotor(gpu)
- trail(gpu.PCB,.24,.46,'2FDCFF',0,0)
- trail(gpu.PCB,1.05,.34,'309AFF',0,.42)
- trail(gpu.PCB,.06,.22,'58FFFF',.48,.13)
+ local lead=trail(gpu.PCB,.24,.46,'2FDCFF',0,0)
+ local ribbon=trail(gpu.PCB,1.05,.34,'309AFF',0,.32)
+ ribbon.LightEmission=.12
+ local edge=trail(gpu.PCB,.06,.22,'58FFFF',.48,.13)
+ local trails={lead,ribbon,edge}
+ local crossed,resume=false,false
  -- Spark trail breaks into pixels as it falls behind the card.
  local sparks=Instance.new('ParticleEmitter')
  sparks.Name='IonWake' sparks.Texture='rbxasset://textures/particles/sparkles_main.dds'
@@ -216,27 +248,53 @@ return function(data,gpu,from,target,scale,active,hud)
  sparks.Parent=gpu.PCB sparks:Emit(21)
  local lamp=Instance.new('PointLight') lamp.Color=C('8AF9FF') lamp.Range=12 lamp.Brightness=2 lamp.Parent=gpu.PCB
  local stage,pulse=0,0
+ local jackpot=(data.category or 1)>=5
+ local burst=if jackpot then ColorSequence.new(C('FFFDEB'),C('FFBF27')) else nil
+ local fired=false
  local init=time()
  local launch=gpu:GetPivot().Rotation
  local aspect=math.max(1,.74*cam.ViewportSize.Y/cam.ViewportSize.X)
+ local long=unit((duration-4)/6)
+ local completed=false
  hud.flight()
  while active() do
   local age=time()-init local t=unit(age/duration)
   local open=unit((age-.06)/.64)
   local matte=hud.strong and (1-open*open*(3-2*open)) or 0
-  local panelScale=scale
-  if hud.strong then panelScale=hud.frame(matte,true) end
-  local fly=out(age/.63) local endShot=out((t-.74)/.26)
-  local f=t+.23*t*(1-t)
-  local pos=from:Lerp(target,f)+V(.84*sin(pi*f*2),4*f*(1-f)*(14+d*.046),0)
+  if hud.strong then hud.frame(matte,true) end
+  local fly=out(age/.63)
+  local f,shade,afterCut=route.chaseProgress(t,span,data.quick)
+  -- Break the particle trail for one frame instead of drawing a ribbon
+  -- through the skipped districts, even after a dropped render frame.
+  if afterCut and not crossed then
+   -- Let the caller switch directly to the still reward if the destination
+   -- has not streamed in. Never wait here or show an empty approach.
+   if landingReady and not landingReady() then break end
+   crossed,resume=true,true
+   for _,tr in trails do tr.Enabled=false tr:Clear() end
+   sparks.Enabled=false sparks:Clear()
+  elseif resume then
+   resume=false
+   for _,tr in trails do tr.Enabled=true end
+   sparks.Enabled=true
+  end
+  -- Keep the skyline in frame on long flights. The last quarter of a
+  -- max throw spans several whole districts, well before touchdown.
+  local approach=unit(1-(1-f)*span/116)
+  local endShot=math.min(out((t-.74)/.26),approach*approach*(3-2*approach))
+  local pos=route.position(from,target,d,f)
+  local studs=if t==1 then -target.Z else -pos.Z
+  horizon(studs)
+  landmarks(studs)
   lightTrack(pos.Z)
   if pulseRails then pulseRails(pos.Z) end
-  if forge then forge(pos.Z) end
+  if forge then forge(pos.Z,resume) end
   if cache then cache(pos.Z) end
   if turbine then turbine(pos.Z) end
   if wake then
-   if stage==7 and -pos.Z>=-wakePivot.Position.Z-8 then wakeStart=wakeStart or age end
-   if wakeStart then
+   -- The rotor now sits beside the runway. Start it while the inlet is still in view.
+   if -pos.Z>=-wakePivot.Position.Z-105 and -pos.Z<=-wakePivot.Position.Z then wakeStart=wakeStart or age end
+   if wakeStart and -pos.Z<=-wakePivot.Position.Z+30 then
     local dt=age-wakeStart
     local turn=wakePivot*A(0,0,10*(dt-(1-math.exp(-2*dt))/2))
     for _,item in wakeOffsets do
@@ -244,37 +302,66 @@ return function(data,gpu,from,target,scale,active,hud)
     end
    end
   end
-  local nextStage=protocol.stageAt(data.stages,t==1 and -target.Z or -pos.Z)
+  local nextStage=protocol.stageAt(data.stages,studs)
   if stage~=nextStage then
    stage=nextStage pulse=age
+   local tint=C(traceColors[stage])
+   ribbon.Color=ColorSequence.new(tint)
+   lamp.Color=tint
    if stage>1 then
-    sparks.Color=ColorSequence.new(C('FFFFFF'),C(traceColors[stage]))
-    sparks:Emit(36)
+    sparks.Color=ColorSequence.new(C('FFFFFF'),tint)
+    if not data.quick or (shade==0 and not resume and duration-age>.55) then sparks:Emit(36) end
    end
-   hud.zone.Text=string.upper(display(data.stages[stage][2]))
-   hud.luck.TextColor3=C(hudColors[stage])
   end
-  local p=unit((age-pulse)/.41)
-  local a=stage==1 and 0 or data.stages[stage-1][3]*data.baseLuck
-  local b=data.stages[stage][3]*data.baseLuck
-  hud.luck.Text=string.format('%.2fX',t==1 and b or a+(b-a)*out(p))
-  hud.ls.Scale=panelScale*(1+.18*sin(pi*p))
-  hud.veil.BackgroundColor3=C('DDFFFF') hud.veil.BackgroundTransparency=1-.78*(1-unit(age/.23))^2
-  hud.speed(1-.8*fly+.38*endShot,age)
+  hud.route.update(data,stage,studs,age,pulse,matte)
+  hud.veil.BackgroundColor3=if shade>0 then cutColor else C('DDFFFF')
+  hud.veil.BackgroundTransparency=1-shade-.78*(1-unit(age/.23))^2
+  -- One short flare and a burst of gold before the handoff to the reveal.
+  if jackpot and duration-age<.55 then
+   local q=unit(1-(duration-age)/.55)
+   if not fired then
+    fired=true
+    sparks.Color=burst
+    sparks.Speed=NumberRange.new(7,19)
+    sparks:Emit(64)
+   end
+   hud.veil.BackgroundColor3=C('FFD976')
+   hud.veil.BackgroundTransparency=1-.34*sin(pi*q)^2
+  end
   local roll=.28*sin(t*9)-.23+2*pi*out((t-.19)/.56)
   gpu:PivotTo(F(pos)*launch:Lerp(A(-.34+.23*sin(t*8),.44*cos(9*t),roll),out(age/.18)))
   spin(age*22)
   local chase=V(2.6*(1-fly)+1.55*sin(6.28*t),2+4*fly+4*endShot,6+10.5*fly-2*endShot)*aspect
-  local aim=pos+V(0,.49+1.27*fly-.85*endShot,-1.7*fly)
-  cam.FieldOfView=68+11*sin(fly*pi)-10*endShot+matte*6
+  -- Ease alongside the card twice on long throws, then rejoin the
+  -- original landing camera. Leave the flight path and clock untouched.
+  local glide=long*sin(pi*t)^2
+  chase+=V(5.3*sin(4*pi*t),-1.6,-2.1)*glide
+  local aim=pos+V(0,.49+1.27*fly-.85*endShot+.76*fly*(1-endShot),-1.7*fly)
   if hud.strong then
    chase*=1+matte*(math.max(1,1.34*cam.ViewportSize.Y/cam.ViewportSize.X)/aspect-.94)
    local kick=math.exp(-age*8)
    chase+=V(.29*sin(age*52),.19*cos(age*41),-.56)*kick
   end
+  local boost=updateWake(stage,age,pos,chase)
+  hud.speed(1-.8*fly+.38*endShot+.72*boost+.62*shade,age)
+  cam.FieldOfView=68+6*fly+8*sin(fly*pi)-16*endShot+matte*6+4*boost+5*shade
   cam.CFrame=CFrame.lookAt(pos+chase,aim)*A(0,0,.055*sin(t*pi*2)-.08*(1-fly))
   cam.Focus=F(pos)
-  if t==1 then sparks.Enabled=false lightTrack(target.Z-30) break end
+  if sight then sight.update(cam.CFrame.Position,pos) end
+  if t==1 then completed=true sparks.Enabled=false lightTrack(target.Z-30) break end
   Run.RenderStepped:Wait()
  end
+ finishLandmarks(completed)
+end
+
+return function(data,gpu,from,target,_scale,active,hud,sight,landingReady)
+ sight=sight or visibility.prepare(gpu.Parent)
+ local effects=Instance.new('Folder')
+ effects.Name='FlightWake' effects.Parent=gpu.Parent
+ local ok,err=pcall(chase,data,gpu,from,target,active,hud,sight,effects,landingReady)
+ -- Restore every local override before the reveal, even on skip or error.
+ effects:Destroy()
+ if sight then sight.close() end
+ if data.quick then hud.veil.BackgroundTransparency=1 end
+ if not ok then error(err,0) end
 end

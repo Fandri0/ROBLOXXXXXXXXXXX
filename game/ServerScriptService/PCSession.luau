@@ -1,8 +1,10 @@
 -- One authoritative timeline per player; no client-supplied duration, clock or multiplier.
+local Bonds=require(game.ServerStorage.Bonds)
+local Pets=require(game.ServerStorage.Pets)
 local PC={}
 local function schedule(s,now,delay)
  s.chipAt=now+delay
- s.chipUntil=s.chipAt+5
+ s.chipUntil=s.chipAt+5+Bonds.passives(s.p).chip+Pets.perk(s.p,"chip")
  s.chipSerial=(s.chipSerial or 0)+1
 end
 function PC.seat(s,seated,now)
@@ -16,8 +18,9 @@ function PC.claim(s,serial,now)
  if not s.seated or not s.chipAt or serial~=s.chipSerial or now<s.chipAt or now>=s.chipUntil then return false end
  local h=s.garden.PC.Seat.Occupant
  if not h or h.Health<=0 or h.Parent~=s.player.Character then return false end
- s.boostUntil=now+8
- s.untilTick=s.p.lastTick+8
+ local duration=8+Bonds.passives(s.p).boost+Pets.perk(s.p,"boost")
+ s.boostUntil=now+duration
+ s.untilTick=s.p.lastTick+duration
  schedule(s,now,11+math.random(0,3))
  return true
 end

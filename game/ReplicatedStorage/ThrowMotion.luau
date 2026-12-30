@@ -6,16 +6,8 @@ local function sat(x) return math.clamp(x,0,1) end
 local function smooth(x) x=sat(x) return x*x*(3-2*x) end
 local Motion={}
 local foley=require(script.Parent.GardenSFX)
-function Motion.rotor(gpu)
- local blades={}
- for _,p in gpu:GetChildren() do
-  if p.Name=='Blade' then blades[p]=gpu:GetPivot():ToObjectSpace(p.CFrame) end
- end
- return function(angle)
-  local pivot=gpu:GetPivot()*A(0,0,angle)
-  for p,offset in blades do p.CFrame=pivot*offset end
- end
-end
+local GPUArt=require(script.Parent.GPUArt)
+Motion.rotor=GPUArt.rotor
 local function rig(ch,gpu)
  local root=ch and ch:FindFirstChild('HumanoidRootPart')
  local hand=ch and (ch:FindFirstChild('RightHand') or ch:FindFirstChild('Right Arm'))
@@ -70,8 +62,8 @@ local function rig(ch,gpu)
  end
  return r
 end
-function Motion.ready(ch)
- local gpu=script.Parent.FlightCard:Clone()
+function Motion.ready(ch,card)
+ local gpu=GPUArt.build(card)
  local r=rig(ch,gpu)
  if not r then gpu:Destroy() return end
  gpu.Name='ReadyCard' gpu.Parent=workspace
@@ -100,6 +92,8 @@ function Motion.pitch(ch,gpu,active,film,data,scale)
   local point
   local aspect=cam.ViewportSize.X/cam.ViewportSize.Y
   local wide=math.max(1,.93/aspect)
+  -- Leave headroom for the close-up as the two bars slide in.
+  local closeFit=math.max(1/(1-2*film.barFraction),1.58/aspect)
   -- Frame the avatar relative to their facing, even when they walked up sideways.
   local forward=r.root.CFrame.LookVector
   local yaw=math.atan2(-forward.X,-forward.Z)
@@ -127,7 +121,7 @@ function Motion.pitch(ch,gpu,active,film,data,scale)
    local zoom=smooth((t-.55)/.4)
    local focus=head:Lerp(hand,.36+.46*zoom-.39*whip)
    local angle=.49+.31*(1-wind)+arc*(1-whip)
-   local fit=wide+matte*(math.max(1.11,1.58/aspect)-wide)
+   local fit=wide+matte*(closeFit-wide)
    local dist=(6.05+2.6*sin(wind*pi)-1.77*zoom+3.8*whip)*fit
    if strong then angle+=.22*sin(pi*matte)-.12*zoom*(1-whip) end
    cam.FieldOfView=53-9*zoom+23*whip

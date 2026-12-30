@@ -1,45 +1,69 @@
 -- One construction for thumbnails, placement, the garden and the reveal. The optional
 -- second result samples an absolute pose; no tweens, connections or accumulated drift.
+local Shared=game.ReplicatedStorage
+local size=require(Shared.ArtifactScale)
+local researchArt=require(Shared.ResearchArt)
+local relicArt=require(Shared.RelicArt)
+local signatureArt=require(Shared.SignatureArt)
+local frontierArt=require(Shared.FrontierArt)
+local dress=require(Shared.ArtifactFinish)
 local V,F,A,C=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromHex
 local sin,cos,pi,tau=math.sin,math.cos,math.pi,2*math.pi
-local white=C('FFFFFF')
 local function unit(x) return math.clamp(x,0,1) end
 local function crest(x) return math.max(0,cos(tau*x))^6 end
-local function rainbow(a,lit) return Color3.fromHSV(a%1,lit and .52 or .84,1) end
-local hues={0,.115,.536,.413}
-local motes={'Spark','Coin','Diamond','Crystal','Pixel'}
 local function segment(a,b)
 	return CFrame.lookAt((a+b)*.5,b),(a-b).Magnitude+.035
 end
-return function(row,cf)
+-- Body coordinates are authored independently from the rarity ornaments.
+-- Both use absolute poses, including while the reveal is changing scale.
+return function(row,cf,measure)
 	local m=Instance.new('Model') m.Name='Core' m.WorldPivot=cf
-	local id,skin=row.id,row.skin
+	local id,skin=row.id,row.skin or 1
+	local frame=size.layout(id,row.giant,measure)
 	local steps,spectrum={},{}
 	local origin,scale=cf,1
 	local function animate(fn) table.insert(steps,fn) end
+	local function resize(p,x,y,z)
+		p.Size=V(x,y,z)*scale
+	end
 	local function move(p,f)
 		p.CFrame=origin*(f+(scale-1)*f.Position)
 	end
 	local function part(name,pose,x,y,z,color,lit,wedge,phase)
 		local p=Instance.new(wedge and 'WedgePart' or 'Part')
 		p.Name=name p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false
-		p.Size=V(x,y,z) p.CFrame=cf*pose
+		p.Size=V(x,y,z)*scale
+		move(p,pose)
 		local c=color and C(color) or Color3.fromHSV(row.hue/360,.8,1)
-		if skin==5 then
+		local h,s,v=c:ToHSV()
+		local mat=lit and Enum.Material.Neon or Enum.Material.SmoothPlastic
+		-- Keep black recesses, the brightest highlights and the silhouette legible.
+		if skin==5 and v>.32 and (s>.13 or not lit) then
 			local offset=phase or (pose.X+pose.Y*1.6)*.11
-			c=rainbow(offset,lit)
-			table.insert(spectrum,{p,offset,lit})
-		elseif skin>1 then
-			local _,_,b=c:ToHSV()
-			c=Color3.fromHSV(hues[skin],lit and .45 or .88,.44+.56*b)
+			local value=.36+.64*v
+			c=Color3.fromHSV(offset%1,lit and .52 or .84,value)
+			table.insert(spectrum,{p,offset,lit and .52 or .84,value})
+		elseif skin>1 and skin<5 and v>.29 then
+			local base=({0,.105,.534,.417})[skin]
+			c=Color3.fromHSV((base+.05*(v-.5)+.035*sin(h*tau))%1,
+				lit and .31 or .63+.32*s,math.clamp(.12+.94*v,0,1))
+			if not lit then
+				mat=skin==2 and Enum.Material.Metal or Enum.Material.Glass
+				p.Reflectance=skin==2 and .16 or .09
+				p.Transparency=skin==2 and 0 or .09
+			end
+		elseif not lit and v<.4 then
+			mat=Enum.Material.Metal
 		end
-		p.Color=c p.Material=lit and Enum.Material.Neon or Enum.Material.SmoothPlastic
-		if not lit and not wedge then p.TopSurface=Enum.SurfaceType.Studs end
+		p.Color=c p.Material=mat
+		if not lit and not wedge and skin==1 and math.min(x,z)>.7 then p.TopSurface=Enum.SurfaceType.Studs end
 		p.Parent=m
 		return p
 	end
 	local function glass(p)
-		p.Material=Enum.Material.Glass p.Transparency=.18 p.Reflectance=.1
+		if skin~=2 then
+			p.Material=Enum.Material.Glass p.Transparency=skin==3 and .28 or .16 p.Reflectance=.1
+		end
 		return p
 	end
 	-- Two sloped facets and a fine seam, sharing a local hinge.
@@ -53,93 +77,41 @@ return function(row,cf)
 		pieces[part('Seam',base*seam,.062,len*.79,.07,hot,true)]=seam
 		return function(f) for p,offset in pieces do move(p,f*offset) end end
 	end
-	if id==1 then -- Pulse: contract two arcs before writing the next white stroke.
-		for _,s in {-1,1} do
-			local arc={}
-			for i=0,13 do
-				local f=A(0,s*.29,s*(i-6.5)*.198)*F(s*1.99,0,0)
-				arc[part('Arc',f,.7,.475,.88,i<5 and '3852ED' or i<10 and '039FF7' or '32F8FF')]=f
-				local edge=f*F(-s*.27,0,.449)
-				arc[part('Edge',edge,.09,.423,.05,'70F8FF',true)]=edge
-			end
-			animate(function(t)
-				local offset=F(s*(.19-.53*crest(t)),0,0)
-				for p,f in arc do move(p,offset*f) end
-			end)
-		end
-		local stroke=part('Stroke',A(0,0,.55),.38,2.4,.4,'FFFFFF',true)
-		animate(function(t)
-			local q=(t+.12)%1
-			move(stroke,F(0,math.min(q,.55)*1.6-.25,.1)*A(0,0,.55))
-			stroke.Size=V(.38,.25+2.32*crest(q-.14),.4)*scale
-			stroke.Transparency=unit((q-.23)*4)
-		end)
-	elseif id==11 or id==13 then -- Staircase / glitch slices
+	scale=frame.ratio
+	origin=cf*F(0,frame.offset,0)
+	if signatureArt(row,part,move,animate,glass,shard,resize)
+		or relicArt(row,part,move,animate,glass,shard,resize)
+		or frontierArt(row,part,move,animate,glass,shard)
+		or researchArt(row,part,move,animate,glass,shard) then
+		-- Specialised collections share the finishes and the motion clock.
+	elseif id==13 then
 		for i=-2,2 do
-			local stair=id==11
-			local f=F(stair and 0 or .43*sin(i*2),i*.84,0)*A(-.15,stair and i*.46 or 0,0)
-			local slab=part('Slice',f,3.09,.54,3.09,stair and '10BC8D' or 'DE218A')
-			if stair then glass(slab) end
+			local f=F(.43*sin(i*2),i*.84,0)*A(-.15,0,0)
+			local slab=part('Slice',f,3.09,.54,3.09,'DE218A')
 			local edge=F(0,.29,0)
-			local rim=part('Step',f*edge,3.12,.08,3.12,stair and '96FF99' or 'FF76BA',true)
+			local rim=part('Step',f*edge,3.12,.08,3.12,'FF76BA',true)
 			animate(function(t)
-				local pose
-				if stair then
-					local lift=.5-.5*cos(t*tau)
-					pose=F(0,i*(.66+.36*lift),0)*A(-.15,i*.56*lift,0)
-					rim.Transparency=.79*(1-crest(t-(i+2)/5))
-				else
-					local shift=unit((t-.18)*3)*unit((.87-t)*22)
-					pose=F((-1)^i*(.5+.12*i)*shift,i*.79,0)*A(-.15,0,0)
-				end
+				local shift=unit((t-.18)*3)*unit((.87-t)*22)
+				local pose=F((-1)^i*(.5+.12*i)*shift,i*.79,0)*A(-.15,0,0)
 				move(slab,pose) move(rim,pose*edge)
 			end)
 		end
-	elseif id==21 then
-		for j=1,3 do
-			local f=A(0,0,j*tau/3)
-			local bar=part('Bracket',f*F(0,-1.23,0),4.52,.62,.65,'9844F4')
-			local tip=part('Joint',f*F(2.07,-.92,.17),.47,1.22,.69,'D6A3FF',true)
-			animate(function(t)
-				local spread=.5+.5*cos(tau*t)
-				local pose=f*F(0,-.52*spread,.5*(j-2))*A(0,.61*spread,.29*spread)
-				move(bar,pose*F(0,-1.23,0)) move(tip,pose*F(2.07,-.92,.17))
-			end)
-		end
-	elseif id==30 or id==31 then
-		local fan=id==31
+	elseif id==31 then
 		local palette={'953FFF','FF69AA','37C4FF','FFB914'}
+		local pivot=F(0,-1.52,0)
 		for i=1,12 do
-			local a=fan and (i-6.5)*.245 or i*tau/12
-			local coral=i%2==1
-			local c=fan and palette[i%4+1] or coral and 'FF4662' or 'FF7B09'
-			local pivot=F(0,fan and -1.52 or 0,0)
-			local ray=shard('Ray',pivot*A(0,0,a)*F(0,.53,0),coral and 1.91 or 2.46,.82,c,coral and 'FF9884' or 'FFD724')
+			local a=(i-6.5)*.245
+			local c=palette[i%4+1]
+			local ray=shard('Ray',pivot*A(0,0,a)*F(0,.53,0),i%2==1 and 1.91 or 2.46,.82,c,i%2==1 and 'FF9884' or 'FFD724')
+			local pose=F((i%4-1.5)*.81,1+math.floor((i-1)/4)*.79,-.81)
+			local tile=part('Mosaic',pose,.75,.73,.11,c,true)
 			animate(function(t)
-				local pulse=crest(t-i/12)
-				local angle=fan and a*(.78-.22*cos(tau*t)) or a
-				local r=fan and .52 or coral and .14+1.02*pulse or .52-.24*cos(tau*t)
-				ray(pivot*A(.14*sin(i),0,angle)*F(0,r,0))
+				local angle=a*(.78-.22*cos(tau*t))
+				ray(pivot*A(.14*sin(i),0,angle)*F(0,.52,0))
+				tile.Transparency=.16+.72*(1-crest(t-i/12))
 			end)
-			if fan then
-				local pose=F((i%4-1.5)*.81,1+math.floor((i-1)/4)*.79,-.81)
-				local tile=part('Mosaic',pose,.75,.73,.11,c,true)
-				animate(function(t) tile.Transparency=.16+.72*(1-crest(t-i/12)) end)
-			end
 		end
-		part('Sun',F(0,fan and -1.52 or 0,.3)*A(0,0,pi/4),.84,.84,.64,'FFF381',true)
-	elseif id==39 then
-		local function knot(t)
-			return V((sin(t)+2*sin(2*t))*.92,-(cos(t)-2*cos(2*t))*.92-.32,-sin(3*t)*.94)
-		end
-		for i=1,54 do
-			local a,b=knot((i-1)*tau/54),knot(i*tau/54)
-			local mid=(a+b)*.5
-			local f=CFrame.lookAt(mid,b,mid.Unit)
-			part('Ribbon',f,.93,.81,(b-a).Magnitude+.17,i%3==0 and '11DA89' or '09B781',false,false,i/54)
-			local seam=part('Trace',f*F(0,-.392,0),1,.09,(b-a).Magnitude+.11,'B4FF93',true,false,i/54)
-			animate(function(t) seam.Transparency=.84*(1-crest(t-i/54)) end)
-		end
+		part('Sun',F(0,-1.52,.3)*A(0,0,pi/4),.84,.84,.64,'FFF381',true)
 	elseif id==2 then
 		local drop=part('Drop',F(0,1.51,0),.55,.55,.55,'D3FFFF',true)
 		animate(function(t) move(drop,F(0,2.62-3.68*unit(t*2.35)^2,0)) drop.Transparency=unit((t-.41)*7) end)
@@ -215,47 +187,6 @@ return function(row,cf)
 					star(F(x*1.18,x*.54,s*.08)*A(0,x*.74,t*tau*s)*axis)
 				end)
 			end
-		end
-	elseif id==47 then
-		local colors={'2756FF','3234BE','6E45FF','0B85FF','14D7FC'}
-		local function wave(back)
-			local base=back and F(1.16,.41,-1.19) or F()
-			for j=0,back and 2 or 4 do
-				local r=1.16+(back and .62 or .368)*j
-				local function at(t)
-					local a=-2.26+t*(4.48-.092*j)
-					return V(-.12-r*cos(a)+.72*t+.69*(1-t)^7,r*sin(a),.24*sin(t*4)-j*.106)
-				end
-				for i=1,14 do
-					local pose,d=segment(at((i-1)/14),at(i/14))
-					local f=base*pose
-					local bar=glass(part(back and 'Echo' or 'Wave',f,.409,.432,d,colors[j+1],false,false,i/14))
-					local color=bar.Color
-					animate(function(t)
-						local pulse=crest(t-i/16-(back and .22 or 0))
-						move(bar,F(0,.19*pulse,0)*f)
-						if skin~=5 then bar.Color=color:Lerp(skin==1 and C('5DFFFF') or white,.67*pulse) end
-					end)
-				end
-			end
-		end
-		wave(false) if row.giant then wave(true) end
-	elseif id==100 then
-		for _,s in {-1,1} do
-			local function wedge(x) return A(0,0,.34+(s==1 and pi or 0))*F(x,-2.61,0) end
-			local split=shard('Rift',wedge(.89),5.31,1.34,'0F0B27','421269')
-			animate(function(t) split(wedge(.73+.59*crest(t-.41))) end)
-		end
-		for i=1,8 do
-			local function bolt(w)
-				return segment(V(w*(-1)^i,(i-5)*.63,.32),V(-w*(-1)^i,(i-4)*.63,.32))
-			end
-			local pose,d=bolt(.26)
-			local p=part('Bolt',pose,.145,.16,d,'FFFFFF',true)
-			animate(function(t)
-				local f,len=bolt(.19+.42*crest(t-.41))
-				move(p,f) p.Size=V(.145,.16,len)*scale p.Transparency=.9*(1-crest(t-.37-i*.038))
-			end)
 		end
 	elseif id==3 then -- Bit: eight corners lock together on a luminous data point.
 		part('Data',A(.45,0,pi/4),1.35,1.35,1.35,'DAB9FF',true)
@@ -541,7 +472,7 @@ return function(row,cf)
 				inner[#inner+1]={set,home,b,j,k}
 			end
 		end
-		part('Core',F(0,0,0)*A(0,0,pi/4),.9,.9,.9,'F1FFE9',true)
+		local core=part('Core',F(0,0,0)*A(0,0,pi/4),.9,.9,.9,'F1FFE9',true)
 		local links={}
 		for j=1,3 do
 			local a=pi/2+(j-1)*tau/3
@@ -565,7 +496,6 @@ return function(row,cf)
 				local pop=.24*crest(t-(j-1)*.4-(k-1)*.12)
 				set(F(pos.x,pos.y,pos.z)*A(0,0,b+.36*sin(tau*t+j+k*.7))*F(.36+.16*pop,0,0))
 			end
-			local core=m:FindFirstChild('Core')
 			if core then move(core,F(0,0,0)*A(0,0,pi/4+t*tau*.4)) end
 			for _,l in links do
 				local p,j,a=l[1],l[2],l[3]
@@ -789,37 +719,502 @@ return function(row,cf)
 			local rad=2.72*(1-.52*q)
 			move(glint,A(0,0,ang)*F(rad,-1.1+3.05*q,.75+.4*sin(ang)))
 		end)
+	elseif (id>=46 and id<=107) or (id>=199 and id<=223) then
+		-- Zones 8–20. Match the catalogue silhouettes by id (the index and garden
+		-- receive only id, skin and hue). Sample the pose immediately for still mode.
+		local h=row.hue/360
+		local function color(offset,s,v) return Color3.fromHSV((h+offset)%1,s,v):ToHex() end
+		local body,deep=color(0,.85,1),color(-.04,.91,.49)
+		local glint,accent=color(.02,.32,1),color(.15,.75,1)
+		local function motion(fn) fn(0) animate(fn) end
+		local function dot(name,cf0,size,c,lit)
+			local p=part(name,cf0,size,size,size,c,lit)
+			p.Shape=Enum.PartType.Ball
+			return p
+		end
+		local function jewel(size)
+			local p=part('Jewel',A(.4,0,.78),size,size,size,body)
+			local face=part('Facet',A(0,0,.78)*F(0,0,.6*size),size*.54,size*.54,.23,glint,true)
+			motion(function(t)
+				local a=tau*t
+				local cf0=A(.32*sin(a),.46*cos(a),pi/4+.16*sin(a))
+				move(p,cf0) move(face,cf0*F(0,0,.52*size))
+			end)
+		end
+		-- A segmented ring rotating about its own normal. One block blinks
+		-- in each quarter, leaving the silhouette legible on Gold and Rainbow.
+		local function belt(name,n,r,w,thick,c,pose)
+			local links={}
+			for i=1,n do
+				local f=A(0,0,i*tau/n)*F(0,r,0)
+				local lit=i%4==0
+				links[part(name,pose(0)*f,1.91*r*math.tan(pi/n),w,thick,lit and glint or c,lit,false,i/n)]=f
+			end
+			motion(function(t)
+				local basis=pose(t)
+				for p,f in links do move(p,basis*f) end
+			end)
+		end
+		if id==52 or id==70 or id==83 or id==59 then
+			local twins=id==59
+			local rays=({[52]=12,[70]=5,[83]=8,[59]=4})[id]
+			for k=1,twins and 2 or 1 do
+				local sun=dot('Sun',F(),twins and .98 or 1.58,k==2 and accent or body,false)
+				local eye=dot('Sparkle',F(),twins and .49 or .81,glint,true)
+				local points={}
+				for i=1,rays do
+					local len=twins and (.84+.2*(i%2)) or 1.48+.54*(i%2)
+					points[i]=shard('Flame',F(),len,twins and .57 or .88,i%2==0 and body or accent,glint)
+				end
+				motion(function(t)
+					local a=t*tau
+					local pivot=twins and A(0,0,.42+(k-1)*pi+a)*F(1.38,0,0) or F()
+					move(sun,pivot) move(eye,pivot*F(0,0,twins and .39 or .65))
+					for i,ray in points do
+						local angle=i*tau/rays
+						local spin=a*(-1)^k
+						local jump=(twins and .09 or .42)*crest(t-i/rays)
+						ray(pivot*A(.18*sin(a+angle),0,angle+spin)*F(0,(twins and .29 or .58)+jump,0))
+					end
+				end)
+			end
+		elseif id==71 or id==77 then
+			local sides=id==71 and 3 or 4
+			local heart=shard('Obelisk',F(0,-2.13,0),4.72,1.84,body,glint)
+			motion(function(t) heart(F(0,-2.13,0)*A(.09,.46*sin(t*tau),0)) end)
+			for _,s in {-1,1} do
+				for i=1,sides do
+					local function base(t)
+						local a=t*tau+i*.64
+						local q=i/sides
+						return F(.68*s,-1.67+.17*cos(a),.5-q)*A(.41*sin(a),s*q*.49,s*(-1.3*q+.13*sin(a)))
+					end
+					local spike=shard('Spire',base(0),3.43-1.13*i/sides,.87,i%2==0 and deep or body,accent)
+					motion(function(t) spike(base(t)) end)
+				end
+			end
+		elseif id==49 or id==58 or id==87 then
+			local clock=id==49 or id==87
+			local count=({[49]=12,[58]=16,[87]=24})[id]
+			belt('Dial',count,2.02,clock and .47 or .76,.76,body,function(t)
+				return A(.25*cos(t*tau),.22*sin(t*tau),clock and 0 or t*tau)
+			end)
+			jewel(1.02)
+			if clock then
+				for i=1,2 do
+					local hand=part('Hand',F(),.24,1.08+.38*i,.18,i==1 and accent or glint,true)
+					motion(function(t) move(hand,A(0,0,-tau*t*i+.54*i)*F(0,.6+.14*i,.66+.2*i)) end)
+				end
+			else
+				local tilt=.24
+				belt('Crown',12,1.42,.24,.27,accent,function(t) return A(tilt,tilt,-t*tau) end)
+			end
+		elseif id==51 then
+			local rings=2
+			local planet=dot('Planet',F(),1.72,body,false)
+			planet.TopSurface=Enum.SurfaceType.Smooth
+			for j=1,rings do
+				local radius=2.93-.34*(j-1)
+				local tilt=(j-1)*pi/rings
+				local function plane(t)
+					return A(0,0,tilt+.16*sin(t*tau))*A(1.12,0,t*tau*(-1)^j)
+				end
+				belt('Orbit',12,radius,j==1 and .3 or .19,.22,j%2==0 and body or accent,plane)
+				local moon=dot('Moon',F(),.59,glint,true)
+				motion(function(t) move(moon,plane(t)*F(0,radius,0)) end)
+			end
+		elseif id==67 or id==103 then
+			-- Eclipse. A luminous disc stays visible around the transiting moon.
+			local axis=A(0,pi/2,0)
+			local sun=part('Corona',axis,.5,4.33,4.33,body,true)
+			local moon=part('Moon',axis,.64,3.87,3.87,id==103 and '09051A' or deep)
+			sun.Shape=Enum.PartType.Cylinder moon.Shape=Enum.PartType.Cylinder
+			local tilt=({[67]=1.2,[103]=.08})[id]
+			motion(function(t) move(moon,A(0,0,tilt)*F(.78*cos(t*tau),.15,.59)*axis) end)
+			belt('Disc',20,2.82,.34,.48,accent,function(t) return A(0,0,tilt)*A(1.34,0,t*tau) end)
+			if id==103 then
+				for _,s in {-1,1} do
+					local jet=shard('Jet',F(),1.47,.68,body,glint)
+					motion(function(t) jet(A(0,0,s*pi/2+pi/2+.21*sin(t*tau))*F(0,1.67,.11)) end)
+				end
+			end
+		elseif id==54 or id==91 then
+			-- Floating plates with a scanning edge. Quasar flattens into a disc.
+			local n=id==54 and 5 or 9
+			for i=1,n do
+				local q=(i-1)/(n-1)
+				local w=id==91 and (1.22+3.72*math.sin(pi*q)) and 3.83 or 3.2
+				local slab=glass(part('Plate',F(),w,2.53/n,w,body))
+				local seam=part('Scanner',F(),w,.12,.13,glint,true)
+				motion(function(t)
+					local phase=tau*(t-q)
+					local tilt=id==54 and .5*sin(phase) and .34*q or id==91 and tau*t or .78*cos(phase)
+					local p=F(id==54 and .62*cos(phase) or 0,(q-.5)*(3.9+.46*cos(t*tau)),0)*A(-.23,tilt,0)
+					move(slab,p) move(seam,p*F(0,0,w*.5+.06))
+					seam.Transparency=.62*(1-crest(t-q))
+				end)
+			end
+		elseif id==57 or id==85 then
+			local n=id==57 and 9 or 13
+			for i=1,n do
+				local q=(i-1)/(n-1)-.5
+				local len=4.16-1.63*math.abs(q)
+				local blade=shard('Blade',F(),len,.86,i%2==0 and body or accent,glint)
+				motion(function(t)
+					local spread=2.12+.58*cos(t*tau)
+					blade(F(0,-1.76,0)*A(.25*sin(q*tau+t*tau),0,q*spread)*F(0,.36,0))
+				end)
+			end
+			part('Hinge',F(0,-1.76,.44)*A(0,0,.78),1,1,.6,deep)
+		elseif id==80 or id==90 then
+			local n=id==80 and 9 or 11
+			for i=1,n do
+				local x=(i-1)/(n-1)-.5
+				local f=id==90 and A(0,0,x*4.65)*F(0,1.62,0) or F(x*4.72,0,0)
+				local bar=part('Band',f,4.08/n,2.34,.79,i%2==0 and body or deep)
+				local top=part('Peak',f,4.16/n,.35,.82,glint,true)
+				local bottom=part('Bass',f,4.16/n,.35,.82,accent,true)
+				motion(function(t)
+					local a=tau*(x*(id==80 and 2 or 1)+t*2)
+					local basis=f*F(0,.44*sin(a),0)
+					move(bar,basis) move(top,basis*F(0,1.54+.31*cos(a),0))
+					move(bottom,basis*F(0,-1.54-.31*cos(a),0))
+				end)
+			end
+		elseif id==75 then
+			for _,s in {-1,1} do
+				for i=-2,2 do
+					local w=1.46+.54*cos(i*2.45)
+					local block=part('Fault',F(),w,.78,1.34,s==1 and body or deep)
+					local edge=part('FaultLine',F(),.19,.83,1.52,glint,true)
+					motion(function(t)
+						local f=F(s*(1.36+.32*sin(t*tau+i)),.89*i,.29*s)*A(0,.25*s,.14*i)
+						move(block,f) move(edge,f*F(-s*w/2,0,0))
+					end)
+				end
+			end
+			belt('Loop',12,2.93,.36,.36,accent,function(t) return A(0,0,.77)*A(1.29,0,t*tau) end)
+		elseif id==63 or id==98 then
+			local n=id==63 and 2 and 3 or 4
+			for i=1,n do
+				local r=1.83+.64*sin(i*pi/n)
+				belt('Resonator',12,r,.33,.32,i%2==1 and body or accent,function(t)
+					local a=tau*(t+i/n)
+					return F(0,(i-(n+1)/2)*(3.32/n)+.28*cos(a),0)*A(1.23+.21*sin(a),0,t*tau*(-1)^i)
+				end)
+			end
+			jewel(1.48)
+		elseif id==69 or id==101 or id==94 then
+			local n=id==94 and 8 or id==69 and 3 and 2 or 4
+			local count=math.floor(40/n)
+			for arm=1,n do
+				for i=1,count do
+					local q=i/count
+					local p=part('Stream',F(),.33+.36*q,.42+.23*q,.48,i==count and glint or arm%2==1 and body or accent,i==count)
+					motion(function(t)
+						local a=tau*(arm/n+t+q*(id==94 and .11 or .36))
+						local r=.44+2.36*q
+						local basis=A(0,0,a)*F(0,r,.68*sin(a+q*tau))
+						move(p,basis*A(.35,.16,.53))
+					end)
+				end
+			end
+			if id==101 then jewel(1.52) end
+		elseif id==76 then
+			for i=-2,2 do
+				for j=-2,2 do
+					if math.abs(i)+math.abs(j)>3 then continue end
+					local tile=part('PixelTile',F(i,j,0),.91,.91,.66,(i+j)%2==0 and body or accent)
+					motion(function(t)
+						local q=crest(t-.12*math.sqrt(i*i+j*j))
+						move(tile,F(i,j,.86*q)*A(q*pi,0,.12*q))
+					end)
+				end
+			end
+		elseif id==81 then
+			for _,s in {-1,1} do
+				local edges={}
+				local r=s==1 and 1.72 or .92
+				for axis=1,3 do
+					local rot=axis==1 and F() or axis==2 and A(0,0,pi/2) or A(0,pi/2,0)
+					for _,a in {-1,1} do
+						for _,b in {-1,1} do
+							local f=rot*F(0,a*r,b*r)
+							edges[part('Lattice',f,2*r+.19,.24,.24,s==1 and body or glint,s==-1)]=f
+						end
+					end
+				end
+				motion(function(t)
+					local basis=A(.46+.34*sin(t*tau),s*t*tau+.68,.16)
+					for p,f in edges do move(p,basis*f) end
+				end)
+			end
+		elseif id==199 then
+			-- Atoll. Branches sway above the reef as a pearl circles the lagoon.
+			belt('Reef',16,2.05,.85,.72,body,function(t) return A(.9+.08*cos(t*tau),0,.11*sin(t*tau)) end)
+			for i=-2,2 do
+				local f=F(i*.77,.8-.12*i*i,-1.25)
+				local coral=shard('Coral',f,1.62-.17*math.abs(i),.73,'FF6057','FFBC99')
+				motion(function(t) coral(f*A(0,0,.15*sin(t*tau+i)-i*.19)) end)
+			end
+			local pearl=dot('Pearl',F(),.93,glint,true)
+			motion(function(t) move(pearl,F(cos(t*tau),.38*sin(2*t*tau),sin(t*tau))) end)
+		elseif id==200 then
+			for i=-2,2 do
+				local stem=part('Branch',F(),.46,2.64,.57,i%2==0 and body or deep)
+				local pair={}
+				for _,s in {-1,1} do
+					local f=A(0,0,s*.51)*F(0,.63,0)
+					pair[part('Fork',f,.39,1.28,.41,body)]=f
+					pair[dot('Polyp',f,.51,'FFD19B',true)]=f*F(0,.65,0)
+				end
+				motion(function(t)
+					local a=t*tau+i
+					local base=F(.36*i,-2.18,.41*cos(i))*A(.16*cos(a),0,-.24*i+.09*sin(a))
+					move(stem,base*F(0,1.32,0))
+					local tip=base*F(0,2.55,0)*A(0,.38*sin(a),0)
+					for p,f in pair do move(p,tip*f) end
+				end)
+			end
+		elseif id==201 then
+			-- Each new shell chamber is wider than the one before.
+			for i=1,24 do
+				local q=i/24
+				local r=.28+2.17*q*q
+				local chamber=part('Chamber',F(),.22+q*.91,.53+q*.83,.86+q*.77,i%2==0 and body or 'FFE4B2')
+				local rim=part('Spine',F(),.12,.5+q*.71,.11,glint,true)
+				motion(function(t)
+					local f=A(0,.23*sin(t*tau),q*tau*1.62+.36*cos(t*tau))*F(0,r,0)
+					move(chamber,f) move(rim,f*F(0,0,.46+q*.4))
+				end)
+			end
+		elseif id==202 then
+			-- Voxel jellyfish with an expanding bell and level-propagated waves.
+			for i=1,3 do
+				local side=4.14-.28*i*i
+				local dome=glass(part('Bell',F(),side,.62,side,i==1 and body or glint))
+				motion(function(t) move(dome,F(0,i*.54+.27*sin(t*tau),0)*A(0,.25*sin(t*tau+.45*i),0)) end)
+			end
+			for i=1,6 do
+				for j=1,5 do
+					local segmentPart=part('Tendril',F(),.28,.59,.28,j==5 and glint or body,j%2==1)
+					motion(function(t)
+						local wave=t*tau-.72*j
+						move(segmentPart,A(0,i*tau/6,0)*F(0,.54-.56*j+.27*sin(t*tau),1.22+.4*sin(wave))*A(-.45*cos(wave),0,0))
+					end)
+				end
+			end
+		elseif id==204 or id==206 then
+			local rain=id==204
+			local n=rain and 7 or 5
+			for i=1,n do
+				local x=i-(n+1)/2
+				local w=rain and (1.95-.22*math.abs(x)) or 4.9-.62*math.abs(x)
+				local bank=part('Cloud',F(),w,rain and w or .66,rain and w or 1.73,i%2==0 and body or glint)
+				if rain then bank.Shape=Enum.PartType.Ball end
+				local light=part(rain and 'Rain' or 'Horizon',F(),rain and .15 or w,rain and .74 or .085,.15,'DBFFFF',true)
+				motion(function(t)
+					local phase=t*tau+i*.95
+					if rain then
+						move(bank,F(.72*x,1.27-.24*math.abs(x)+.31*sin(phase),.32*cos(phase)))
+						local age=(t*2+i/n)%1
+						move(light,F(.68*x-.53*age,.14-2.62*age,.18)*A(0,0,-.18))
+						light.Transparency=1-sin(pi*age)
+					else
+						local f=F(.56*sin(phase),.79*x,.22*cos(phase))*A(.15,.24*sin(phase),0)
+						move(bank,f) move(light,f*F(0,.31,.91))
+					end
+				end)
+			end
+		elseif id==205 then
+			for i=1,26 do
+				local q=i/26
+				local cloud=dot('Vapour',F(),.51+.64*q,i%3==0 and glint or body,i%4==0)
+				motion(function(t)
+					local a=tau*(t+q*1.88)
+					move(cloud,A(0,a,0)*F(.21+q*2.05,q*4.38-2.19+.22*sin(a),0))
+				end)
+			end
+		elseif id==207 then
+			local parts={}
+			for i=1,10 do
+				for j=-1,1 do
+					local f=F(0,.88,0)*A(0,i*tau/10,0)*A(j*.86,0,0)*F(0,0,-1.57)
+					parts[part('Gore',f,j==0 and 1.05 or .78,1.5,.65,i%2==0 and body or 'FFEA9F')]=f
+				end
+			end
+			for _,s in {-1,1} do
+				local f=F(s*.49,-1.37,0)*A(0,0,-s*.21)
+				parts[part('Cable',f,.12,1.44,.12,glint,true)]=f
+			end
+			local basket=F(0,-2.19,0)
+			parts[part('Basket',basket,1.19,.72,1.09,deep)]=basket
+			motion(function(t)
+				local f=F(0,.21*sin(t*tau),0)*A(0,.38*sin(t*tau),.14*cos(t*tau))
+				for p,offset in parts do move(p,f*offset) end
+			end)
+		elseif id==208 then
+			dot('Atmosphere',F(),2.92,body)
+			for i=1,3 do
+				local satellite=part('Relay',F(),.72,.71,.76,glint,true)
+				local wings={}
+				for _,s in {-1,1} do
+					wings[s]=part('Panel',F(),1.08,.16,.71,deep)
+				end
+				motion(function(t)
+					local f=A(0,0,.39)*A(.39,t*tau+i*tau/3,0)*F(0,.57*sin(2*tau*t+i),2.65)
+					move(satellite,f)
+					for s,p in wings do move(p,f*F(s*.93,0,0)*A(t*tau,0,0)) end
+				end)
+			end
+			belt('CloudBelt',16,1.62,.31,.22,'BCF6FF',function(t) return A(1.33,0,-t*tau) end)
+		elseif id==209 then
+			part('Stem',F(0,-.6,0),.39,3.31,.47,deep)
+			for i=1,4 do
+				local s=(-1)^i
+				local leaf=shard('Leaf',F(),2.37,1.23,i<=2 and body or '56C83B',glint)
+				motion(function(t)
+					leaf(F(0,.59*i-2.08,0)*A(.39*cos(i),.17*s,s*(.64+.73/i+.21*sin(t*tau+i))))
+				end)
+			end
+			local bud=dot('Bud',F(),1.18,'FF6BAE',true)
+			motion(function(t) move(bud,F(0,1.51+.18*sin(t*tau),0)) end)
+		elseif id==210 or id==211 or id==212 or id==213 or id==222 then
+			-- Layered lotus, three-fold iris, orchid, solar bloom and sevenfold.
+			local n=({[210]=8,[211]=3,[212]=5,[213]=12,[222]=7})[id]
+			local layers=(id==213 or id==222) and 1 or 2
+			local core=dot('Pollen',F(),id==213 and 1.88 or 1.19,'FFDC5B',true)
+			for layer=1,layers do
+				for i=1,n do
+					local angle=tau*(i+(layer-1)*.5)/n
+					local w=id==211 and 2.08 or id==212 and 1.56 or id==213 and .86 or 1.22
+					local len=layer==2 and 1.61 or id==212 and (i%2==0 and 1.72 or 2.39) or 2.31
+					local c=id==222 and color(i/7,.9,1) or layer==2 and accent or body
+					local petal=shard('Petal',F(),len,w,c,id==222 and 'FFF9D8' or glint)
+					motion(function(t)
+						local phase=t*tau+angle
+						local spin=id==222 and tau*t or .21*sin(t*tau)
+						local fall=id==210 and -.57 or id==211 and .38 or 0
+						petal(A(fall,0,angle+spin)*F(0,.47+.24*sin(phase),.35*(layer-1))
+							*A(.23*layer+.33*cos(phase),.24*sin(phase),0))
+					end)
+				end
+			end
+			motion(function(t) move(core,F(0,0,.52+.14*sin(t*tau))) end)
+		elseif id==214 then
+			for i=-2,2 do
+				local w=3.97-.42*math.abs(i)
+				local floe=glass(part('Floe',F(),w,.67,w,body))
+				local edge=part('IceLine',F(),w,.13,.1,glint,true)
+				motion(function(t)
+					local f=F(.34*sin(t*tau+i),.78*i,0)*A(.09,pi/4+.23*sin(t*tau+i),-.08)
+					move(floe,f) move(edge,f*F(0,.29,w*.5))
+				end)
+			end
+		elseif id==215 then
+			part('IceShelf',F(0,1.84,0),4.91,.56,1.51,glint)
+			for i=-3,3 do
+				local icicle=shard('Icicle',F(),4.28-.71*math.abs(i),.81,body,'A5ECFF')
+				local bead=dot('Drip',F(),.25,glint,true)
+				motion(function(t)
+					local f=F(.65*i,1.7,.21*sin(t*tau+i))*A(0,.29*sin(t*tau+i),pi)
+					icicle(f)
+					local q=(t+i/7)%1
+					move(bead,f*F(0,4.27-.71*math.abs(i)+1.25*q*q,0))
+					bead.Transparency=q*q
+				end)
+			end
+		elseif id==216 then
+			jewel(1.27)
+			for i=1,6 do
+				local branch=part('Snow',F(),.36,2.58,.46,body)
+				local tip=part('Dew',F(),.52,.52,.51,glint,true)
+				local twigs={}
+				for _,s in {-1,1} do
+					local f=F(0,1.53,0)*A(0,0,s*.81)*F(0,.64,0)
+					twigs[part('Frost',f,.25,1.31,.34,'AFEFFF',true)]=f
+				end
+				motion(function(t)
+					local f=A(.26*sin(t*tau),0,(i/6+t)*tau)*F(0,.18*crest(t-i/6),0)
+					move(branch,f*F(0,1.42,0))
+					move(tip,f*F(0,2.76,0)*A(0,0,pi/4))
+					for p,offset in twigs do move(p,f*offset) end
+				end)
+			end
+		elseif id==217 or id==220 then
+			local n=id==217 and 6 or 8
+			for i=1,n do
+				local c=id==217 and (i%2==0 and body or deep) or color(i/n,.78,1)
+				local crown=shard('Crown',F(),id==217 and 3.34 or 2.36,1.46,c,glint)
+				local cone=shard('Pavilion',F(),id==217 and 2.03 or 2.36,1.46,c,glint)
+				motion(function(t)
+					local f=A(0,0,.14*sin(t*tau))*A(0,t*tau+i*tau/n,0)*F(0,id==217 and -.86 or 0,1.38)
+					crown(f*A(id==217 and -.42 or -.63,0,0))
+					cone(f*A(id==217 and .72 or .63,0,pi))
+				end)
+			end
+		elseif id==218 then
+			-- Processor in a slotted ice tower. Four panels orbit the chip.
+			local cpu=part('CPU',F(),1.94,1.94,1.94,deep)
+			local face=part('Die',F(),1.19,1.19,.26,glint,true)
+			motion(function(t)
+				local f=A(0,.55*sin(t*tau),pi/4)
+				move(cpu,f) move(face,f*F(0,0,1))
+			end)
+			for _,s in {-1,1} do
+				part('Plate',F(0,2.28*s,0),3.84,.42,3.84,body)
+				part('Seam',F(0,2.52*s,0),3.45,.15,3.45,glint,true)
+			end
+			for i=1,4 do
+				local glassPanel=glass(part('Panel',F(),.95,4.25,.69,body))
+				local scan=part('Scan',F(),1.16,.29,.79,glint,true)
+				motion(function(t)
+					local f=A(0,i*pi/2+.78+.46*sin(t*tau),0)*F(0,0,2.17)
+					move(glassPanel,f) move(scan,f*F(0,1.84*cos(t*tau+i),0))
+				end)
+			end
+		elseif id==219 then
+			jewel(1.41)
+			for i=1,8 do
+				local ray=shard('Sparkle',F(),i%2==0 and 2.33 or 1.06,1.11,color(i/8,.9,1),'FFF5A0')
+				motion(function(t) ray(A(0,0,i*pi/4+.33*sin(t*tau))*F(0,.44+.28*crest(t-i/8),0)) end)
+			end
+		elseif id==102 then
+			-- Anticode is a hollow octahedron. Alternating faces hinge back
+			-- around the equator to expose a bright inverted core.
+			jewel(1.42)
+			for i=1,4 do
+				for _,s in {-1,1} do
+					local face=shard('Code',F(),2.97,2.74,s==1 and body or deep,glint)
+					motion(function(t)
+						local axis=A(0,t*tau+i*pi/2,0)*F(0,0,1.74)
+						face(axis*A(s*(-.66+.49*crest(t+i/4)),0,s==1 and 0 or pi))
+					end)
+				end
+			end
+		end
 	else
 		part('Core',A(.45,.32,.54),3,3,3)
 	end
-	-- The outline of each particle survives still mode and small viewport previews.
-	for i=1,id==47 and 11 or 6 do
-		local function path(q)
-			if id==47 then return V(1.38+1.48*q+.42*sin(i),1.85+1.56*sin(q*pi)-4.21*q*q,.83*cos(i)) end
-			local a=i*2.4+q*tau
-			return V(2.68*cos(a),2.47*sin(a),.91*sin(i*2.7))
-		end
-		local function pose(q)
-			local f=F(path(q))
-			if skin==2 then return f*A(0,q*tau,pi/2) end
-			if skin==3 then return f*A(0,.38*sin(tau*q),pi/4) end
-			if skin==4 then return f*A(0,0,.44) end
-			return f*A(.43,.6,i+tau*q)
-		end
-		local size=({.21,.38,.35,.19,.28})[skin]
-		local p=part(motes[skin],pose(i*.618%1),skin==2 and .095 or size,skin==4 and .96 or size,size,'A1FFFF',skin~=2)
-		if skin==2 then p.Shape=Enum.PartType.Cylinder p.Material=Enum.Material.Metal end
-		animate(function(t)
-			local q=(i*.618+t)%1
-			move(p,pose(q))
-			if id==47 then p.Transparency=1-unit(math.min(q,1-q)*9) end
-		end)
+	local bodyCount=#steps
+	origin,scale=cf,1
+	if not measure then
+		dress(row,frame,part,move,animate)
+		m:SetAttribute("Rarity",frame.tier)
+		m:SetAttribute("Height",frame.height)
+		m:SetAttribute("Giant",row.giant==true)
+		m:ScaleTo(frame.height/6)
 	end
-	if row.giant then m:ScaleTo(1.43) end
-	return m,function(seconds)
-		origin=m:GetPivot() scale=m:GetScale()
-		local t=seconds/2.6%1
-		for _,fn in steps do fn(t) end
-		for _,s in spectrum do s[1].Color=rainbow(s[2]-t,s[3]) end
+	local function sample(seconds)
+		local pivot,zoom=m:GetPivot(),m:GetScale()
+		local t=seconds/frame.period%1
+		origin=pivot*F(0,frame.offset*zoom,0)
+		scale=zoom*frame.ratio
+		for k=1,bodyCount do steps[k](t) end
+		origin,scale=pivot,zoom
+		for k=bodyCount+1,#steps do steps[k](t) end
+		for _,s in spectrum do s[1].Color=Color3.fromHSV((s[2]-t)%1,s[3],s[4]) end
 	end
+	sample(0)
+	return m,sample
 end

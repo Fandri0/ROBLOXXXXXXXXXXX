@@ -1,0 +1,23 @@
+﻿Type,Section,Key,Display name,Effect,Preview price (Robux),Requires policy check,Roblox ID,Sale
+Pass,Passes,luck,2x Luck,2x luck on every throw,249,Yes,,Off
+Pass,Passes,double,2x Money,"2x garden income, offline too",199,No,,Off
+Pass,Passes,vip,VIP,"+25% income, gold VIP tag",99,No,,Off
+Pass,Passes,xp,Strong Arms,2x XP from PC training,149,No,,Off
+Pass,Passes,garden,Big Garden,+10 garden slots,79,No,,Off
+Pass,Passes,rainbow,Rainbow GPU,1.5x your best GPU luck (at least 15x),799,Yes,,Off
+Pass,Passes,auto,Auto Arrange,Keeps pairs and personal perks,99,No,,Off
+Developer Product,Boosts,potion,Luck Potion,2x luck for 15 min,39,Yes,,Off
+Developer Product,Boosts,mega,Mega Luck Potion,5x luck for 15 min,99,Yes,,Off
+Developer Product,Boosts,server,Server Luck,"2x luck for eligible players, 30 min",99,Yes,,Off
+Developer Product,Packs,throw1,Lucky Throw,Your next throw gets 50x luck,19,Yes,,Off
+Developer Product,Packs,throw5,5 Lucky Throws,50x luck on 5 throws,79,Yes,,Off
+Developer Product,Packs,throw20,20 Lucky Throws,50x luck on 20 throws,249,Yes,,Off
+Developer Product,Boosts,money,Money Boost,2x income for 30 min,49,No,,Off
+Developer Product,Boosts,training,Training Boost,2x training XP for 30 min,49,No,,Off
+Developer Product,Cash,small,Small,30 min of income,29,No,,Off
+Developer Product,Cash,medium,Medium,3 hours of income,99,No,,Off
+Developer Product,Cash,large,Large,12 hours of income,299,No,,Off
+Developer Product,Cash,huge,Huge,48 hours of income,799,No,,Off
+Developer Product,Support,tip10,Green Heart,Optional tip,10,No,,Off
+Developer Product,Support,tip50,Pink Heart,Optional tip,50,No,,Off
+Developer Product,Support,tip100,Gold Heart,Optional tip,100,No,,Off

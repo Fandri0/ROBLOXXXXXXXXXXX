@@ -1,5 +1,9 @@
+local style=require(script.Parent.HUDStyle)
+local motionSettings=require(game:GetService("ReplicatedStorage"):WaitForChild("MotionSettings"))
 -- Byte Run: local monitor and controls. The runner never dies; only the server grants XP.
 local Run=game:GetService('RunService')
+local compact=require(script.Parent.Protocol).compact
+local xpRate=require(script.Parent.Protocol).xpRate
 local player=game.Players.LocalPlayer
 local C,F,A,V,U,P=Color3.fromHex,CFrame.new,CFrame.Angles,Vector3.new,UDim2.fromOffset,UDim2.new
 local sin,pi=math.sin,math.pi
@@ -19,8 +23,10 @@ local function label(par,x,y,w,h,str,size,col)
 end
 local function key(par,name,x,y,w,h,top,bot)
  local o=obj('TextButton',par,{Name=name,Position=U(x,y),Size=U(w,h),Text='',AutoButtonColor=true,BackgroundColor3=C('FFFFFF')})
- obj('UICorner',o,{CornerRadius=UDim.new(0,14)}) line(o,'0D1025',4)
- obj('UIGradient',o,{Rotation=90,Color=ColorSequence.new(C(top),C(bot))}) return o
+ obj('UICorner',o,{CornerRadius=UDim.new(0,4)})
+ style.enamel(o,top,bot,3)
+ style.lip(o)
+ return o
 end
 local foley=require(script.Parent.GardenSFX)
 local function display(gui,screen)
@@ -109,7 +115,7 @@ local function typing(ch)
   local j=joints[name] if j and j.Parent then j.Transform=angle end
  end
  local link=Run.PreSimulation:Connect(function()
-  local t=time()
+  local t=if motionSettings.limited() then 0 else time()
   for i,side in {'Right','Left'} do
    local tap=sin(t*13+pi*i)*.062+sin(t*21)*.03
    pose(side..'Shoulder',A(1.09+tap,(i==1 and 1 or -1)*.14,.043*sin(t*4)))
@@ -124,21 +130,28 @@ local function typing(ch)
 end
 return function(gui,send)
  local root=rect(gui,0,0,1,1) root.Name='PCTraining' root.Size=P(1,0,1,0) root.ZIndex=7 root.Visible=false
- local card=rect(root,0,0,630,117,'0B1030',17) card.AnchorPoint=Vector2.new(.5,1) card.Position=P(.5,0,1,-17)
- line(card,'182650',4) local scale=obj('UIScale',card,{})
+ local card=rect(root,0,0,630,117,'080F18',4) card.AnchorPoint=Vector2.new(.5,1) card.Position=P(.5,0,1,-17)
+ style.card(card,39,'8BEAFF','1680F5')
+ local scale=obj('UIScale',card,{})
  local total=label(card,20,7,320,34,'',21,'FFFFFF') total.TextXAlignment=Enum.TextXAlignment.Left
  local rate=label(card,296,7,151,34,'',21,'76FF9A') rate.TextXAlignment=Enum.TextXAlignment.Right
- local track=rect(card,18,46,430,23,'273464',7)
- local fill=rect(track,0,0,1,23,'FFFFFF',7)
+ style.outline(total,2.4) style.outline(rate,2.4)
+ local track=rect(card,18,48,430,23,'263342',4)
+ local fill=rect(track,0,0,1,23,'FFFFFF',4)
  obj('UIGradient',fill,{Color=ColorSequence.new(C('1381F7'),C('40FBEB'))})
  local progress=label(track,0,-1,430,24,'',16) line(progress,'122454',2)
  local sub=label(card,19,75,430,32,'',17,'94BAFF')
- local leave=key(card,'Stop',466,21,145,73,'FF7291','DE1337') line(label(leave,0,0,145,73,'STOP',28),'630D2C',2)
+ local leave=key(card,'Stop',466,21,145,73,'FF5E8B','D30037')
+ local stopText=label(leave,0,0,145,73,'STOP',28) line(stopText,'630D2C',2)
+ local launch=key(card,'Launch',466,8,145,51,'A9FF52','25BA47')
+ line(label(launch,0,0,145,51,'THROW  ›',22),'104B24',2)
+ launch.Visible=false
+ launch.Activated:Connect(function() send('Launch') end)
  leave.Activated:Connect(function() send('Home') end)
  local chip=key(root,'CatchChip',0,0,182,97,'C563FF','6725F6') chip.AnchorPoint=Vector2.new(.5,.5)
  local cs=obj('UIScale',chip,{})
  local title=label(chip,2,1,178,55,'2x XP',39,'FFE957') line(title,'341555',3)
- label(chip,0,50,182,28,'TAP TO BOOST',16)
+ style.outline(label(chip,0,50,182,28,'TAP TO BOOST',16),2)
  local timer=rect(chip,14,81,154,6,'FFF390',3)
  local banner=label(root,0,0,520,65,'',37,'FFE546') line(banner,'181335',3)
  banner.AnchorPoint=Vector2.new(.5,.5) local bs=obj('UIScale',banner,{})
@@ -182,29 +195,38 @@ return function(gui,send)
  end
  function pc.step(dt)
   if not pc.active then return end
-  local t=time()-started local c=workspace.CurrentCamera local size=gui.AbsoluteSize
+  local limited=motionSettings.limited()
+  local t=if limited then 0 else time()-started
+  local c=workspace.CurrentCamera local size=gui.AbsoluteSize
   local w,h=size.X,size.Y local narrow=w/h<.96
   local screenPart=screen.Adornee if not screenPart or not screenPart.Parent then return end
   local cf=screenPart.CFrame
-  local eye=cf*V(narrow and .48 or 2.71,narrow and .24 or 1.08,narrow and 3.34 or 6.24)
+  local eye=cf*V(narrow and .48 or 2.71,narrow and .24 or 1.08,narrow and 3.83 or 6.24)
   local point=cf*V(narrow and 0 or .34,narrow and -.13 or -.67,0)
   local target=CFrame.lookAt(eye,point)
-  local z=math.clamp(t/.67,0,1) z=z*z*(3-2*z)
+  local z=if limited then 1 else math.clamp(t/.67,0,1) z=z*z*(3-2*z)
   local zoom=narrow and math.clamp(math.deg(2*math.atan(.79*c.ViewportSize.Y/c.ViewportSize.X)),80,114) or 49
   c.CameraType=Enum.CameraType.Scriptable c.FieldOfView=fov+(zoom-fov)*z c.CFrame=origin:Lerp(target,z) c.Focus=F(point)
   local now=workspace:GetServerTimeNow() local r=snap.run
   fast=r.boost>now phase+=dt*(fast and 1.46 or 1)
-  draw(phase,snap,fast)
+  draw(limited and 0 or phase,snap,fast)
   local max=snap.xp>=r.cap
   local s=math.min(1.32,(w-26)/634,h/455) scale.Scale=s
   card.Position=P(.5,0,1,-math.min(22,s*19))
-  total.Text='POWER  '..snap.distance..'m     +'..r.gain..' XP'
-  rate.Text=max and 'MAX' or '+'..snap.speed*(fast and 2 or 1)..' XP/s'
+  total.Text='POWER  '..snap.distance..'m     +'..compact(r.gain)..' XP'
+  rate.Text=max and 'MAX' or '+'..xpRate(snap.speed*(fast and 2 or 1))..' XP/s'
   rate.TextColor3=C(fast and 'FFDD52' or '76FF9A')
   local goal=(snap.xp-r.base)/(r.goal-r.base)
   bar+=(math.clamp(goal,0,1)-bar)*math.min(dt*12,1) fill.Size=U(430*bar,23)
-  progress.Text=snap.xp..' / '..r.goal..' XP'
-  sub.Text=max and 'MAX POWER  •  READY TO THROW' or fast and ('TURBO  x2    •    '..math.ceil(r.boost-now)..'s') or 'AUTO RUN    •    TAP THE PURPLE CHIP FOR 2x XP'
+  progress.Text=compact(snap.xp)..' / '..compact(r.goal)..' XP'
+  local ready=snap.distance>=60 and snap.research and snap.research.farthest<2
+  launch.Visible=ready or max
+  leave.Position=U(466,launch.Visible and 66 or 21)
+  leave.Size=U(145,launch.Visible and 42 or 73)
+  stopText.Size=leave.Size stopText.TextSize=launch.Visible and 18 or 28
+  sub.Text=ready and snap.distance<140 and 'ZONE 2 READY    AIM FOR PERFECT'
+   or (ready or max) and 'READY TO THROW    AIM FOR PERFECT'
+   or fast and ('TURBO  x2         '..math.ceil(r.boost-now)..'s') or 'AUTO RUN         TAP THE PURPLE CHIP FOR 2x XP'
   chip.Visible=not max and now>=r.first and now<r.expires
   if chip.Visible then
    local side=r.serial%2==1 and 1 or -1
@@ -216,7 +238,8 @@ return function(gui,send)
   end
   local age=time()-flash banner.Visible=age<1.38
   if banner.Visible then
-   banner.Position=P(.5,0,.135,-age*13) bs.Scale=s*(1+.19*sin(pi*math.min(age/.32,1)))*math.min(1,(1.38-age)*5)
+   banner.Position=P(.5,0,.135,limited and 0 or -age*13)
+   bs.Scale=if limited then s else s*(1+.19*sin(pi*math.min(age/.32,1)))*math.min(1,(1.38-age)*5)
   end
  end
  return pc
